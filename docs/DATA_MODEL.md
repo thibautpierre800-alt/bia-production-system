@@ -369,3 +369,8 @@ Aucun champ ajouté ni modifié : l'habillage ne touche que des feuilles de styl
 ## Extension 8.57.0 (additive)
 
 - Aucun champ nouveau.
+
+## Extension 8.58.0 (additive)
+
+- `workshops[]`, `zones[]`, `machines[]` : champ `rf` (version du référentiel qui a posé la ligne) ; `rf_retired` sur un atelier de démonstration archivé par le socle.
+- `meta.referentiel` : version du référentiel appliquée sur cet appareil.

@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
-const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','boot.js'];
+const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','referentiel.js','boot.js'];
 function app(t,stored,url='https://bia.example/bia-production-system/'){
   const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
   const html=fs.readFileSync('index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,'');
@@ -36,8 +36,8 @@ test('Référentiel, écrans, profils, outils existants et cache cohérent',t=>{
   run('closeModal();newSignalForm()');assert.equal(q('#signalSite').options.length,1);
   run('closeModal();gembaForm()');assert.ok(q('#jnStartForm'));assert.equal(q('[data-jn-site]'),null,'Un seul site autorisé : aucun choix de site');
   for(const file of scripts.concat(['index.html','service-worker.js'])){const s=fs.readFileSync(file,'utf8');assert.doesNotMatch(s,/\bSite [1-9]\b|PLAN DES 100 PREMIERS JOURS/);}
-  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-57-0/);
-  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.57.0'),'Toutes les ressources doivent porter la même version');
+  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-58-0/);
+  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.58.0'),'Toutes les ressources doivent porter la même version');
   assert.equal(run('TEMPLATES.every(t=>DOCUMENT_SCHEMAS[t.type])'),true);
   assert.equal(run('documentProgress("A3",documentValues(data.documents[0])).done'),run('documentProgress("A3",initialDocumentData("A3",data.problems.find(p=>p.id===data.documents[0].problem_id))).done'));
 });
@@ -86,11 +86,11 @@ test('Alertes opérationnelles, relève, accès terrain et paquet de synchronisa
   click('[data-rl-cat="qualite"] [data-rl-s="watch"]');fill('[data-rl-cat="qualite"] [data-rl-note]','Contrôle renforcé');fill('[data-rl-pr="0"]','Vérifier le premier lot');submit('#rlForm');
   const id=run('data.handovers[0].id');assert.equal(run('data.handovers[0].status'),'Transmise');assert.ok(run(`data.syncQueue.some(item=>item.record_id==='${id}')`));assert.match(run('data.handovers[0].situation'),/Qualité : Contrôle renforcé/);
   click(`[data-rl-read="${id}"]`);submit('#rlAckForm');assert.equal(run('data.handovers[0].status'),'Reprise');assert.ok(run('data.handovers[0].acknowledged_by'));
-  run('state.view="account";render()');assert.match(q('.terrain-access code').textContent,/entry=terrain/);assert.match(q('.terrain-access code').textContent,/workshop=marzin-pilot/);
+  run('state.view="account";render()');assert.match(q('.terrain-access code').textContent,/entry=terrain/);assert.match(q('.terrain-access code').textContent,/workshop=ATL-MARZIN-DEBIT/);
   run('window.syncCapture=null;downloadJsonText=(raw,name)=>window.syncCapture={raw,name};exportSyncBundle()');
   assert.equal(JSON.parse(run('window.syncCapture.raw')).contract,'bia-lean-os-sync-bundle/v1');
-  const b=app(t,a.stored(),'https://bia.example/bia-production-system/?entry=terrain&site=marzin&workshop=marzin-pilot#terrain');
-  assert.equal(b.run('state.view'),'terrain');assert.equal(b.run('state.site'),'marzin');assert.equal(b.run('state.workshop'),'marzin-pilot');
+  const b=app(t,a.stored(),'https://bia.example/bia-production-system/?entry=terrain&site=marzin&workshop=ATL-MARZIN-DEBIT#terrain');
+  assert.equal(b.run('state.view'),'terrain');assert.equal(b.run('state.site'),'marzin');assert.equal(b.run('state.workshop'),'ATL-MARZIN-DEBIT');
 });
 test('Formation AMCO BIA : livret, grille par profil et qualification enregistrée',t=>{
   const a=app(t),{run,q,fill,click,submit}=a;
@@ -887,4 +887,44 @@ test('Charge par personne : qui porte quoi, et qui est en surcharge',t=>{
   run('cfSet(data.actions.find(x=>x.owner==="Testeur T.").id,true)');
   run('state.role="teamlead";apSetMe("")');
   assert.equal(run('wlPeople().total'),avant-1,'la charge respecte la confidentialité');
+});
+
+test('Référentiel commun : la même organisation sur tous les appareils, sans serveur',t=>{
+  const a=app(t),{run,q}=a;
+  // Le socle est en place dès le chargement, sans action de l'utilisateur.
+  assert.equal(run('data.meta.referentiel'),run('RF_VERSION'),'le référentiel appliqué porte sa version');
+  assert.equal(run('rfSocle().machines.length'),39,'32 machines à Marzin, 7 à Sodeplax');
+  assert.equal(run('rfSocle().workshops.length'),5,'quatre ateliers à Marzin, un à Sodeplax');
+  assert.equal(run('rfSocle().zones.length'),13);
+  // Les identifiants sont calculés à partir des noms : identiques partout, sans synchronisation.
+  assert.equal(run('rfMacId("marzin","4 faces n° 1")'),'MAC-MARZIN-4-FACES-N-1');
+  assert.equal(run('rfAtlId("marzin","Débit")'),'ATL-MARZIN-DEBIT');
+  assert.equal(run('rfZonId("sodeplax","Profilés")'),'ZONE-SODEPLAX-PROFILES');
+  // L'organisation réelle de Marzin a remplacé le libellé de démonstration.
+  assert.equal(run('data.workshops.filter(w=>w.site_id==="marzin"&&!w.archived_at).length'),4);
+  assert.match(run('JSON.stringify(data.workshops.filter(w=>w.site_id==="marzin"&&!w.archived_at).map(w=>w.name))'),/Débit[\s\S]*Usinage[\s\S]*Montage[\s\S]*Finition/);
+  assert.ok(run('!!data.workshops.find(w=>w.id==="marzin-pilot").archived_at'),'l’atelier de démonstration est archivé, pas supprimé');
+  assert.ok(run('!!osRecordIndex(data).has("marzin-pilot")'),'ce qui le citait se résout encore');
+  // Sodeplax garde son atelier existant au lieu d'en créer un double.
+  assert.equal(run('data.zones.filter(z=>z.workshop_id==="sodeplax-main").length'),6);
+  assert.equal(run('data.machines.find(m=>m.id==="MAC-MARZIN-TENONNEUSE-DOUBLE").criticality'),'A');
+  // Le socle n'écrase pas le travail d'un site : la criticité corrigée sur place tient.
+  run('data.machines.find(m=>m.id==="MAC-MARZIN-PERCEUSE").criticality="A";data.zones.find(z=>z.id==="ZONE-MARZIN-DEBIT").name="Débit modifié";rfApply(data)');
+  assert.equal(run('data.machines.find(m=>m.id==="MAC-MARZIN-PERCEUSE").criticality'),'A','la criticité reste locale');
+  assert.equal(run('data.zones.find(z=>z.id==="ZONE-MARZIN-DEBIT").name'),'Débit','le rattachement et le nom sont garantis par le groupe');
+  // Une machine ajoutée sur place n'est jamais supprimée : elle est signalée comme écart.
+  run('data.machines.push({id:"MA-LOCALE",site_id:"marzin",zone_id:"ZONE-MARZIN-DEBIT",name:"Perceuse d’essai",criticality:"C",cil:[],created_at:now()});rfApply(data)');
+  assert.ok(run('!!data.machines.find(m=>m.id==="MA-LOCALE")'),'l’ajout local survit');
+  const drift=JSON.parse(run('JSON.stringify(rfDrift().map(r=>[r.key,r.common,r.expected,r.local.length]))'));
+  assert.deepEqual(drift.find(r=>r[0]==='machines').slice(1),[39,39,1],'39 du groupe, 1 ajoutée ici');
+  // Le socle arrive avec la version sur chaque appareil : il n'a rien à synchroniser.
+  run('data.syncQueue=[];rfApply(data)');
+  assert.equal(run('data.syncQueue.length'),0,'aucun événement de synchro pour le référentiel');
+  // Le constat est lisible dans Administration › Ateliers, écarts et manques compris.
+  run('state.role="lean";state.site="group";state.view="settings";state.adminTab="workshops";render()');
+  const bloc=q('.rf-block');
+  assert.ok(bloc,'le bloc est sur l’onglet Ateliers');
+  assert.match(bloc.textContent,/Perceuse d’essai/,'l’écart est nommé');
+  assert.match(bloc.textContent,/Ag Déco/,'les sites sans structure déclarée sont nommés');
+  assert.match(bloc.textContent,/Ce qui n’est pas commun/,'ce que le référentiel ne règle pas est dit');
 });

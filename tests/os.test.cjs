@@ -710,7 +710,8 @@ test("Calepin Gemba 8.8 · nature des notes, risque immédiat, photos, compte re
 
 test("5S 8.10 · zones, audit au téléphone, bilan et actions, étiquettes rouges, fiche de zone", (t) => {
   const a = app(t);
-  a.run('state.site="marzin";state.role="lean";state.view="audits";state.auditsTab="5s";render()');
+  // Depuis la 8.58 le référentiel groupe fournit les zones : on les retire pour revoir l'écran de départ.
+  a.run('state.site="marzin";state.role="lean";state.view="audits";state.auditsTab="5s";data.zones=data.zones.filter(z=>z.site_id!=="marzin");render()');
   assert.ok(a.q(".cs-empty"), "Sans zone : on commence par en créer une");
   assert.ok(a.run('uxTabs(uxStages().find(s=>s.id==="observer")).some(t=>t.key==="5s")'));
   a.run("csZoneForm()");
@@ -1029,29 +1030,36 @@ test("TPM 8.15 · machines, étiquettes bleues et rouges, standard CIL et tourn�
   const a = app(t);
   a.run('state.site="marzin";state.role="lean";state.terrainTab="tpm";state.view="terrain";render()');
   assert.ok(a.run('uxTabs(uxStages().find(s=>s.id==="observer")).some(t=>t.key==="tpm"&&t.set.terrainTab==="tpm")'), "Onglet TPM dans Observer");
+  // Depuis la 8.58 le référentiel groupe fournit les machines de Marzin et de Sodeplax : l'écran
+  // de départ se voit sur un site dont la structure réelle n'est pas encore déclarée.
+  a.run('state.site="ag-deco";render()');
   assert.ok(a.q(".cs-empty [data-tm-newm]"), "Page vide : ajouter ses machines");
-  a.click(".cs-empty [data-tm-newm]");
+  a.run('state.site="marzin";render()');
+  assert.equal(a.run('tmMachines().length'), 32, "les 32 machines de Marzin viennent du référentiel");
+  a.click("[data-tm-newm]");
   a.fill("#tmMName", "Plaqueuse de chants 2");
   a.click('[data-tm-crit="A"]');
   a.submit("#tmMForm");
-  const mid = a.run("data.machines[0].id");
+  const mid = a.run('data.machines.find(m=>m.name==="Plaqueuse de chants 2").id');
+  // Le référentiel groupe remplit déjà le parc : on désigne la machine créée, au lieu de la première du tableau.
+  a.run(`window.tmTest="${mid}"`);
   assert.equal(mid, "MA-001");
   assert.ok(a.q(`.tm-sheet[data-tm-id="${mid}"] [data-tm-cadd]`), "Une nouvelle machine ouvre son standard CIL");
   for (const [k, w, f] of [["nettoyer", "Guide du chant", "poste"], ["lubrifier", "Glissières", "semaine"]]) {
     a.click("[data-tm-cadd]");
-    const pid = a.run("data.machines[0].cil.at(-1).id");
+    const pid = a.run("tmMachine(tmTest).cil.at(-1).id");
     a.fill(`[data-tm-cp="${pid}"] [data-tm-cwhat]`, w);
     a.click(`[data-tm-cp="${pid}"] [data-tm-ckind="${k}"]`);
     a.click(`[data-tm-cp="${pid}"] [data-tm-cfreq="${f}"]`);
   }
-  assert.deepEqual(JSON.parse(a.run("JSON.stringify(data.machines[0].cil.map(p=>[p.kind,p.what,p.freq]))")), [["nettoyer", "Guide du chant", "poste"], ["lubrifier", "Glissières", "semaine"]]);
-  assert.equal(a.run("tmCilDays(data.machines[0])"), 1, "Fréquence la plus courte");
-  assert.equal(a.run("tmCilDue(data.machines[0])"), a.run("today()"), "Première tournée due aujourd’hui");
+  assert.deepEqual(JSON.parse(a.run("JSON.stringify(tmMachine(tmTest).cil.map(p=>[p.kind,p.what,p.freq]))")), [["nettoyer", "Guide du chant", "poste"], ["lubrifier", "Glissières", "semaine"]]);
+  assert.equal(a.run("tmCilDays(tmMachine(tmTest))"), 1, "Fréquence la plus courte");
+  assert.equal(a.run("tmCilDue(tmMachine(tmTest))"), a.run("today()"), "Première tournée due aujourd’hui");
   a.click("[data-tm-cprint]");
   assert.match(a.q(".tm-cilsheet").textContent, /Plaqueuse de chants 2[\s\S]*Guide du chant[\s\S]*Chaque poste/);
   a.run(`tmOpen("${mid}","tournee")`);
   a.click("[data-tm-start]");
-  const [p1, p2] = JSON.parse(a.run("JSON.stringify(data.machines[0].cil.map(p=>p.id))"));
+  const [p1, p2] = JSON.parse(a.run("JSON.stringify(tmMachine(tmTest).cil.map(p=>p.id))"));
   a.click(`[data-tm-pt="${p1}"] [data-tm-v="ok"]`);
   assert.ok(a.q("[data-tm-finish]").disabled, "Tous les points avant de terminer");
   a.click(`[data-tm-pt="${p2}"] [data-tm-v="ano"]`);
@@ -1064,7 +1072,7 @@ test("TPM 8.15 · machines, étiquettes bleues et rouges, standard CIL et tourn�
   assert.deepEqual([tag.id, tag.color, tag.kind, tag.what, tag.machine_id], ["ET-001", "rouge", "fuite", "Fuite de graisse glissière gauche", mid]);
   assert.equal(tag.due_date, a.run("tmAddDays(today(),14)"));
   assert.deepEqual(JSON.parse(a.run("JSON.stringify(data.cilRuns[0].results)")), { [p1]: "ok", [p2]: "ano" });
-  assert.equal(a.run("tmCilDue(data.machines[0])"), a.run("tmAddDays(today(),1)"));
+  assert.equal(a.run("tmCilDue(tmMachine(tmTest))"), a.run("tmAddDays(today(),1)"));
   a.run('closeModal();tmTagForm()');
   a.fill("#tmTagWhat", "Carter fissuré");
   a.click('[data-tm-kind="securite"]');
@@ -1096,7 +1104,7 @@ test("TPM 8.15 · machines, étiquettes bleues et rouges, standard CIL et tourn�
   a.run(`commitData(()=>data.breakdowns.unshift({id:"PA-009",machine_id:"${mid}",site_id:"marzin",start:new Date(Date.now()-36e5).toISOString(),end:null}));render()`);
   assert.match(a.q(".jn-watch").textContent, /Plaqueuse de chants 2 à l’arrêt/, "Machine en panne dans « À surveiller »");
   a.run('state.view="terrain";state.terrainTab="tpm";render()');
-  assert.match(a.q(".tm-card").textContent, /En panne depuis/);
+  assert.match(a.q(`.tm-card[data-tm-open="${mid}"]`).textContent, /En panne depuis/);
   assert.ok(a.q(".tm-pareto"), "Pareto des heures perdues");
   assert.equal(a.run("osIntegrity(data).length"), 0);
   assert.equal(a.run("validateImport(JSON.parse(JSON.stringify(data))).tpmTags.length"), 2, "Sauvegarde : étiquettes conservées");
@@ -1195,6 +1203,10 @@ test("Idées 8.17 · idée en 30 secondes, réponse sous 48 h, c’est fait, gai
   a.fill("#idNoText", "Avec le rayonnage de janvier");
   a.submit("#idNoForm");
   assert.equal(a.run('data.kaizens.find(x=>x.id==="KAI-090").decision.reason'), "Déjà prévu · Avec le rayonnage de janvier");
+  // La fenêtre d'idMonth est le mois civil : on ancre les deux idées dans le mois en cours et
+  // on fixe l'écart réponse/création à 72 h, pour que la mesure soit la même tous les jours du mois.
+  a.run(`data.kaizens.find(x=>x.id==="KAI-090").created_at=today().slice(0,7)+"-01T06:00:00.000Z";
+         data.kaizens.find(x=>x.id==="KAI-090").decision.at=today().slice(0,7)+"-04T06:00:00.000Z"`);
   assert.equal(a.run("idMonth(idRows()).fast"), 50, "Une réponse sur deux sous 48 h");
   a.click(`[data-id-done="${k.id}"]`);
   a.fill("#idResult", "15 min gagnées par poste");

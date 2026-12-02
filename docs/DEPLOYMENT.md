@@ -325,3 +325,7 @@ Rien à faire : la 8.56.0 ne change que l'affichage.
 ## Retour à 8.56.0
 
 Rien à faire : la 8.57.0 ne change que l'affichage de la revue.
+
+## Retour à 8.57.0
+
+Rien à faire : le référentiel s'applique au premier chargement de la 8.58.0. L'atelier de démonstration de Marzin est archivé, pas supprimé, donc ce qui le citait continue de se résoudre.
