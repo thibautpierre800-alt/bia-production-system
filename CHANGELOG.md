@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.58.0
+
+### Référentiel commun groupe
+
+La question était simple : est-ce que l'AMCO tourne avec les mêmes informations sur les sept sites ? La réponse était en trois morceaux, et un seul était bon.
+
+Le vocabulaire, oui : rubriques, étapes de déploiement, marches de maturité, codes d'arrêt, familles de gains, critères TPM, rôles, liste des sites. Tout cela est déclaré dans l'application et part avec la version, donc c'est identique partout par construction.
+
+L'organisation, non. Ateliers, zones et machines vivaient dans les données locales, et ne contenaient qu'un libellé de démonstration — « Atelier pilote » à Marzin, « Atelier principal » ailleurs. Chaque appareil pouvait donc partir dans sa direction, et surtout personne n'avait la structure réelle.
+
+Cette version règle le deuxième morceau. L'organisation réelle est déclarée dans l'application : quatre ateliers et sept zones à Marzin avec ses 32 machines et leur criticité, un atelier et six zones à Sodeplax avec ses 7 machines. Les identifiants sont calculés à partir des noms, donc le même atelier porte le même identifiant sur les sept sites, sans serveur et sans synchronisation.
+
+Le socle ne défait pas le travail d'un site. Il garantit l'existence et le rattachement — site, atelier, zone, nom ; la criticité et le responsable restent locaux dès qu'ils sont renseignés. Ce qu'un site a ajouté de lui-même n'est jamais supprimé : c'est signalé comme écart dans Administration › Ateliers, et c'est utile. Un atelier que le groupe ne connaît pas est une information, pas une erreur.
+
+Le même écran dit ce qui manque — les cinq sites dont la structure réelle n'est pas encore déclarée n'ont qu'un atelier de démonstration, donc leurs relevés ne se comparent à rien — et ce que cette version ne peut pas régler : les enregistrements. Actions, signaux, relevés et points hebdomadaires sont saisis sur un appareil et y restent. Aucune version ne changera cela ; il faut une base de données partagée.
+
 ## 8.57.0
 
 ### « Faire le point » en plein écran
