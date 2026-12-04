@@ -3268,3 +3268,14 @@ button.t5-time{background:none;border:0;color:inherit;font:inherit;cursor:pointe
 .rf-block .data-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rf-block .data-table td.rf-local{font-weight:600;color:var(--warn,#b45309)}
 .rf-block .rf-warn{border-left:3px solid var(--line);padding-left:10px;margin-top:10px}
+
+/* 8.59 · Synchronisation entre les sites (synchro.js) */
+.sy-block .sy-switch{display:flex;align-items:center;gap:10px;flex-direction:row}
+.sy-block code{font-size:.82rem;background:var(--chip,#f4f4f2);padding:2px 6px;border-radius:4px}
+.sy-ok{border-left:3px solid #2f7a3f;padding-left:10px}
+.sy-off{border-left:3px solid var(--line);padding-left:10px}
+.sy-bad{border-left:3px solid #b3261e;padding-left:10px}
+.sy-warn{border-left:3px solid #b45309;padding-left:10px;margin-top:10px}
+.sy-rows .sy-in{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sy-rows .sy-conflit{background:#fbebeb}
+.sy-rows .sy-nouveau .badge{background:#e5f4e4}

@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
-const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','referentiel.js','boot.js'];
+const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','referentiel.js','synchro.js','boot.js'];
 function app(t,stored,url='https://bia.example/bia-production-system/'){
   const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
   const html=fs.readFileSync('index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,'');
@@ -36,8 +36,8 @@ test('Référentiel, écrans, profils, outils existants et cache cohérent',t=>{
   run('closeModal();newSignalForm()');assert.equal(q('#signalSite').options.length,1);
   run('closeModal();gembaForm()');assert.ok(q('#jnStartForm'));assert.equal(q('[data-jn-site]'),null,'Un seul site autorisé : aucun choix de site');
   for(const file of scripts.concat(['index.html','service-worker.js'])){const s=fs.readFileSync(file,'utf8');assert.doesNotMatch(s,/\bSite [1-9]\b|PLAN DES 100 PREMIERS JOURS/);}
-  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-58-0/);
-  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.58.0'),'Toutes les ressources doivent porter la même version');
+  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-59-0/);
+  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.59.0'),'Toutes les ressources doivent porter la même version');
   assert.equal(run('TEMPLATES.every(t=>DOCUMENT_SCHEMAS[t.type])'),true);
   assert.equal(run('documentProgress("A3",documentValues(data.documents[0])).done'),run('documentProgress("A3",initialDocumentData("A3",data.problems.find(p=>p.id===data.documents[0].problem_id))).done'));
 });
@@ -927,4 +927,66 @@ test('Référentiel commun : la même organisation sur tous les appareils, sans 
   assert.match(bloc.textContent,/Perceuse d’essai/,'l’écart est nommé');
   assert.match(bloc.textContent,/Ag Déco/,'les sites sans structure déclarée sont nommés');
   assert.match(bloc.textContent,/Ce qui n’est pas commun/,'ce que le référentiel ne règle pas est dit');
+});
+
+test('Synchronisation : une modification faite sur un site se voit depuis un autre',async t=>{
+  const a=app(t),{run,q}=a;
+  // Sans service renseigné, l'écran le dit au lieu de laisser croire au partage.
+  run('state.role="lean";state.site="marzin";state.view="connectors";render()');
+  assert.ok(q('.sy-block'),'le réglage est sur la page Connecteurs');
+  assert.match(q('.sy-block').textContent,/Données non partagées/);
+  assert.equal(run('syConfigured()'),false);
+  // L'identifiant d'appareil est posé une fois et ne change plus.
+  const dev=run('syDeviceId()');
+  assert.match(dev,/^DEV-[A-Z0-9]+$/);
+  assert.equal(run('syDeviceId()'),dev,'le même appareil garde le même identifiant');
+  // Un faux service : on vérifie ce qui part, et ce qui est fait de ce qui revient.
+  run(`sySet({url:"http://faux.local",token:"JETON-DE-TEST-LONG",label:"Marzin · poste débit",on:true});
+       window.syEnvois=[];
+       window.fetch=async(u,o)=>{ if(String(u).includes("/events")&&o&&o.method==="POST"){ syEnvois.push(JSON.parse(o.body));
+           return {ok:true,status:200,text:async()=>JSON.stringify({contract:SY_CONTRACT,accepted:1,seq:7})}; }
+         return {ok:true,status:200,text:async()=>JSON.stringify({contract:SY_CONTRACT,seq:9,since:0,more:false,lots:[
+           {seq:9,at:"2026-12-04T09:00:00.000Z",device_id:"DEV-AUTRE",device_label:"Châteaulin · bureau Lean",site_id:"sodeplax",
+            records:[{collection:"actions",record:{id:"AC-DISTANTE",site_id:"sodeplax",title:"Aspiration à reprendre",status:"À faire",family:"Sécurité",created_at:"2026-12-04T08:00:00.000Z",updated_at:"2026-12-04T08:30:00.000Z"}}]}]}) }; };`);
+  assert.equal(run('syConfigured()'),true);
+  // Une écriture locale remplit la file, puis part.
+  run('commitData(()=>{data.actions.push({id:"AC-LOCALE",site_id:"marzin",title:"Palette en attente",status:"À faire",family:"Flux",created_at:now(),updated_at:now()})})');
+  assert.equal(run('syPendingItems().length'),1,'l’écriture est en attente d’envoi');
+  const envoi=JSON.parse(run('JSON.stringify(syOutgoing().body)'));
+  assert.equal(envoi.contract,'bia-lean-os-sync/v2');
+  assert.equal(envoi.device_label,'Marzin · poste débit');
+  assert.ok(envoi.records.some(r=>r.collection==='actions'&&r.record.id==='AC-LOCALE'),'l’instantané de l’enregistrement accompagne l’événement');
+  assert.ok(!JSON.stringify(envoi).includes('JETON-DE-TEST-LONG'),'le jeton ne part jamais dans le corps');
+  assert.ok(!Object.keys(envoi).includes('settings'),'les réglages ne partent pas');
+  // L'aller-retour : envoi vidé, réception appliquée, provenance inscrite.
+  await run('sySync({quiet:true})');
+  assert.equal(run('syPendingItems().length'),0,'la file est vidée après envoi');
+  assert.equal(run('data.syncQueue.find(x=>x.record_id==="AC-LOCALE").status'),'sent');
+  assert.equal(run('data.actions.find(a=>a.id==="AC-DISTANTE").title'),'Aspiration à reprendre','la modification de l’autre site est arrivée');
+  assert.equal(run('data.meta.sync_cursor'),9,'le curseur retient jusqu’où on a lu');
+  const inbox=JSON.parse(run('JSON.stringify(data.syncInbox.map(r=>[r.device_label,r.record_id,r.kind]))'));
+  assert.deepEqual(inbox,[['Châteaulin · bureau Lean','AC-DISTANTE','nouveau']]);
+  // Plus récent ici : la version distante est ignorée, pas appliquée.
+  await run('(async()=>{const x=data.actions.find(a=>a.id==="AC-DISTANTE");x.updated_at="2026-12-04T18:00:00.000Z";x.title="Repris ici";data.meta.sync_cursor=0;await syPull();})()');
+  assert.equal(run('data.actions.find(a=>a.id==="AC-DISTANTE").title'),'Repris ici','le plus récent gagne');
+  assert.ok(run('data.syncInbox.some(r=>r.kind==="ignoré")'));
+  // Une saisie locale non encore envoyée n'est jamais écrasée : elle tient et le conflit est dit.
+  await run(`(async()=>{commitData(()=>{const x=data.actions.find(a=>a.id==="AC-DISTANTE");x.title="Écrit au poste, pas encore envoyé";x.updated_at="2026-12-01T06:00:00.000Z"});
+       data.meta.sync_cursor=0;await syPull();})()`);
+  assert.equal(run('data.actions.find(a=>a.id==="AC-DISTANTE").title'),'Écrit au poste, pas encore envoyé','la saisie du poste tient');
+  assert.equal(run('data.syncInbox.filter(r=>r.kind==="conflit").length'),1,'le conflit est inscrit');
+  // Le constat se lit à l'écran, conflits compris.
+  run('render()');
+  assert.match(q('.sy-block').textContent,/Données partagées/);
+  const boite=q('.sy-inbox');
+  assert.ok(boite,'les changements venus d’ailleurs ont leur panneau');
+  assert.match(boite.textContent,/Châteaulin · bureau Lean/);
+  assert.match(boite.textContent,/modifié ici et ailleurs en même temps/,'le conflit est expliqué, pas masqué');
+  // Un échec de réseau ne perd rien : la file repart à la connexion suivante.
+  await run(`(async()=>{commitData(()=>{data.actions.push({id:"AC-HORSLIGNE",site_id:"marzin",title:"Saisi hors ligne",status:"À faire",family:"Flux",created_at:now(),updated_at:now()})});
+       window.fetch=async()=>{throw Error("réseau indisponible")};await sySync({quiet:true});})()`);
+  assert.equal(run('syPendingItems().length'),2,'rien n’est perdu quand le réseau tombe : la saisie hors ligne et celle du conflit attendent toutes les deux');
+  assert.match(run('data.meta.sync_error'),/réseau indisponible/);
+  run('render()');
+  assert.match(q('.sy-block').textContent,/Dernière tentative en échec/);
 });
