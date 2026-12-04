@@ -3280,3 +3280,75 @@ button.t5-time{background:none;border:0;color:inherit;font:inherit;cursor:pointe
 .sy-rows .sy-conflit{background:#fbebeb}
 .sy-rows .sy-nouveau .badge{background:#e5f4e4}
 .sy-switchover{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+
+/* 8.61 · Planche TOP 5 en A3 (top5-planche.js) */
+.tp-call{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 0}
+.tp-call .hint{flex:1 1 240px;margin:0}
+.tp-wrap{overflow:auto;background:#f4f4f2;padding:10px;border-radius:8px}
+.tp-sheet{background:#fff;color:#111;width:1180px;max-width:none;padding:16px 18px;font-size:13px;line-height:1.35}
+.tp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;border-bottom:3px solid #111;padding-bottom:10px}
+.tp-eyebrow{margin:0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b6b66;font-weight:800}
+.tp-sheet h1{margin:2px 0 0;font-size:30px;line-height:1.05;letter-spacing:-.01em}
+.tp-date{margin:4px 0 0;font-size:12px;color:#5b5b56}
+.tp-figs{display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
+.tp-figs span{display:flex;flex-direction:column;min-width:0;max-width:150px;border-left:3px solid #111;padding-left:9px}
+.tp-figs small{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:#6b6b66;font-weight:800;white-space:nowrap}
+.tp-figs b{font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}
+.tp-figs i{font-size:9.5px;color:#6b6b66;font-style:normal}
+.tp-table{width:100%;border-collapse:collapse;margin-top:10px}
+.tp-table thead th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:#6b6b66;text-align:left;padding:6px 7px;border-bottom:1.5px solid #111}
+.tp-table td{padding:7px;border-bottom:1px solid #d9d9d4;vertical-align:top}
+.tp-grouprow th{text-align:left;padding:10px 7px 4px;border-bottom:1.5px solid #111;font-size:14px}
+.tp-grouprow small{font-weight:600;color:#6b6b66;font-size:10.5px;text-transform:none;letter-spacing:0}
+.tp-n{width:26px;color:#8a8a84;font-variant-numeric:tabular-nums}
+.tp-what b{font-size:13.5px;font-weight:750;display:block}
+.tp-frozen{display:block;margin-top:2px;font-size:10.5px;font-weight:800;color:#b42318}
+.tp-who{width:130px;font-weight:700}
+.tp-when{width:110px;font-variant-numeric:tabular-nums}
+.tp-late{color:#b42318}
+.tp-nodate{color:#8a8a84}
+.tp-prog{width:120px}
+.tp-bar{display:block;height:9px;border:1px solid #111;border-radius:999px;overflow:hidden}
+.tp-bar i{display:block;height:100%;background:#111}
+.tp-pct{display:block;margin-top:2px;font-size:10.5px;font-variant-numeric:tabular-nums}
+.tp-note{width:250px;border-left:1.5px solid #111!important}
+.tp-table tbody .tp-note{height:34px}
+.tp-more td{font-size:10.5px;color:#6b6b66;padding:3px 7px}
+.tp-empty{margin:24px 0;font-size:16px}
+.tp-foot{display:flex;justify-content:space-between;gap:20px;margin-top:12px;padding-top:8px;border-top:1.5px solid #111;font-size:10.5px;color:#5b5b56}
+@media print{
+  /* Le fond de l'atelier d'écran ne doit pas partir à l'encre : tout blanc, sauf la planche. */
+  body:has(.tp-sheet),body:has(.tp-sheet) .modal-backdrop,body:has(.tp-sheet) .modal,
+  body:has(.tp-sheet) .modal-body,body:has(.tp-sheet) #modalContent,.tp-wrap{background:#fff!important;box-shadow:none!important}
+  body:has(.tp-sheet) .modal{width:auto;max-width:none;max-height:none;border:0;border-radius:0}
+  body:has(.tp-sheet) .modal-body{padding:0;overflow:visible;max-height:none}
+  .tp-wrap{overflow:visible;padding:0;border-radius:0}
+  /* Lecture debout, à un mètre : tout est plus grand qu'à l'écran, et les lignes respirent. */
+  .tp-sheet{width:auto;padding:0;font-size:14pt;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tp-sheet h1{font-size:38pt}
+  .tp-eyebrow{font-size:10pt}
+  .tp-date{font-size:12pt}
+  .tp-figs{gap:18px}
+  .tp-figs span{min-width:0;padding-left:12px;border-left-width:4px}
+  .tp-figs b{font-size:34pt}
+  .tp-figs small{font-size:9.5pt}
+  .tp-figs i{font-size:9pt}
+  .tp-table thead th{font-size:10.5pt;padding:8px 9px}
+  .tp-table td{padding:10px 9px}
+  .tp-what b{font-size:15pt}
+  .tp-frozen{font-size:11pt}
+  .tp-grouprow th{font-size:17pt;padding:14px 9px 6px}
+  .tp-grouprow small{font-size:11.5pt}
+  .tp-n{width:34px;font-size:13pt}
+  .tp-who{width:205px;font-size:13.5pt}
+  .tp-when{width:140px;font-size:13.5pt}
+  .tp-prog{width:150px}
+  .tp-bar{height:13px;border-width:1.5px}
+  .tp-pct{font-size:12pt;margin-top:3px}
+  .tp-note{width:290px}
+  .tp-table tbody .tp-note{height:14mm}
+  .tp-foot{font-size:11pt}
+  .tp-table tr{break-inside:avoid}
+  .tp-actions,.modal:has(.tp-sheet) .modal-head{display:none!important}
+}
+.vg-block .row-actions{flex-wrap:wrap;gap:8px}

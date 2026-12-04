@@ -337,3 +337,7 @@ Deux choses à installer, dans cet ordre. 1) Le service de synchronisation sur l
 ## Retour à 8.59.0
 
 Ordre de bascule : installer le service de synchronisation, publier la 8.60.0, puis sur chaque appareil qui détient des données réelles : Connecteurs › Partage des données entre les sites, renseigner adresse et jeton, tester, activer, puis « Envoyer tout le contenu de cet appareil ». Les appareils suivants n'ont qu'à se synchroniser.
+
+## Retour à 8.60.0
+
+Rien de particulier. Un appareil neuf démarre vide. Un appareil qui porte déjà la démonstration se vide depuis Compte › Contenu de l'application, qui garde une copie avant remplacement.

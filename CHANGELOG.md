@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.61.0
+
+### La planche TOP 5, et l'application livrée vide
+
+**Le plan d'actions d'un site sur une feuille A3.** Le plan se lit assis, à l'écran. Devant le panneau on est debout, à un mètre, cinq minutes, souvent à plusieurs : ce n'est pas le même objet. La planche extrait le plan d'un site sur une A3 en paysage, avec un bandeau de chiffres, les actions regroupées en « en retard », « cette semaine » et « en cours », et une dernière colonne volontairement blanche — c'est là qu'on écrit au stylo pendant le point. Dix-huit actions au plus : au-delà le panneau devient un mur de texte que personne ne lit, et ce qui ne tient pas est compté en pied de page pour que personne ne croie voir tout le plan. Une avancée figée depuis trois semaines est signalée en rouge, parce que c'est le genre de chose qu'on ne voit qu'en la mettant sous les yeux de tout le monde. Le format A3 n'est posé que pendant que la planche est ouverte : les autres impressions restent en A4.
+
+**L'application est livrée vide.** Jusqu'ici elle démarrait sur un scénario fictif, utile pour montrer et pour apprendre. À partir du moment où elle est sur le serveur de BIA avec les vraies informations, ce scénario devient un piège : un chiffre inventé et un chiffre vrai se ressemblent trop. Un appareil neuf démarre donc vide. Un appareil qui porte déjà la démonstration se vide par un bouton, dans Compte, qui garde une copie de ce qu'il remplace. Et les exemples se rechargent pour une formation.
+
+Ce qui part : actions, signaux, problèmes, Gemba, gains, relevés, idées, audits, projets et personnel fictifs. Ce qui reste : le référentiel — sites, ateliers, zones, machines, indicateurs — qui est la structure et non du contenu, et l'adresse du service de synchronisation, parce que vider ne doit pas obliger à retaper l'adresse du serveur sur douze tablettes. Le vidage refuse de s'exécuter si l'appareil porte des saisies réelles.
+
 ## 8.60.0
 
 ### La bascule, et la synchronisation étendue à tout

@@ -385,3 +385,8 @@ Aucun champ ajouté ni modifié : l'habillage ne touche que des feuilles de styl
 ## Extension 8.60.0 (additive)
 
 Aucun champ nouveau. `syncQueue[].status` passe à `sent` après un envoi complet.
+
+## Extension 8.61.0 (additive)
+
+- `meta.vide_at` : date du vidage.
+- Clés de stockage `biaProductionSystemV5-avant-vidage` et `-avant-exemples` : copies gardées avant remplacement.
