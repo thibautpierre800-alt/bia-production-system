@@ -36,8 +36,8 @@ test('Référentiel, écrans, profils, outils existants et cache cohérent',t=>{
   run('closeModal();newSignalForm()');assert.equal(q('#signalSite').options.length,1);
   run('closeModal();gembaForm()');assert.ok(q('#jnStartForm'));assert.equal(q('[data-jn-site]'),null,'Un seul site autorisé : aucun choix de site');
   for(const file of scripts.concat(['index.html','service-worker.js'])){const s=fs.readFileSync(file,'utf8');assert.doesNotMatch(s,/\bSite [1-9]\b|PLAN DES 100 PREMIERS JOURS/);}
-  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-59-0/);
-  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.59.0'),'Toutes les ressources doivent porter la même version');
+  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-60-0/);
+  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.60.0'),'Toutes les ressources doivent porter la même version');
   assert.equal(run('TEMPLATES.every(t=>DOCUMENT_SCHEMAS[t.type])'),true);
   assert.equal(run('documentProgress("A3",documentValues(data.documents[0])).done'),run('documentProgress("A3",initialDocumentData("A3",data.problems.find(p=>p.id===data.documents[0].problem_id))).done'));
 });
@@ -989,4 +989,39 @@ test('Synchronisation : une modification faite sur un site se voit depuis un aut
   assert.match(run('data.meta.sync_error'),/réseau indisponible/);
   run('render()');
   assert.match(q('.sy-block').textContent,/Dernière tentative en échec/);
+});
+
+test('Bascule : tout le contenu de l’appareil part, toutes collections comprises',async t=>{
+  const a=app(t),{run,q}=a;
+  run(`state.role="lean";state.site="marzin";sySet({url:"http://faux.local",token:"JETON-DE-TEST-LONG",label:"Marzin",on:true});
+       window.syLots=[];
+       window.fetch=async(u,o)=>{ if(o&&o.method==="POST"){ syLots.push(JSON.parse(o.body));
+           return {ok:true,status:200,text:async()=>JSON.stringify({contract:SY_CONTRACT,accepted:0,seq:syLots.length})}; }
+         return {ok:true,status:200,text:async()=>JSON.stringify({contract:SY_CONTRACT,seq:0,since:0,more:false,lots:[]})}; };`);
+  // La liste des collections est dérivée des données, donc un module ajouté plus tard est couvert.
+  const cols=JSON.parse(run('JSON.stringify(syCollections())'));
+  for(const must of ['actions','machines','zones','workshops','gains'])
+    assert.ok(cols.includes(must),`${must} fait partie de ce qui voyage`);
+  for(const never of ['syncQueue','syncLog','syncInbox','activity'])
+    assert.ok(!cols.includes(never),`${never} ne voyage pas`);
+  // Un gain : collection que recordMeta ne résout pas, et qui partait donc dans le vide avant.
+  run('commitData(()=>{data.gains.push({id:"GN-SYNC",site_id:"marzin",title:"Palettes avancées",euros:4200,created_at:now(),updated_at:now()})})');
+  const envoi=JSON.parse(run('JSON.stringify(syOutgoing().body.records.map(r=>[r.collection,r.record.id]))'));
+  assert.ok(envoi.some(r=>r[0]==='gains'&&r[1]==='GN-SYNC'),'l’instantané d’un gain accompagne son événement');
+  // L'envoi complet : tout le contenu, découpé en lots, et la file soldée.
+  const total=run('syAllSnapshots().length');
+  assert.ok(total>100,`l’appareil a du contenu (${total} enregistrements)`);
+  await run('syPushAll()');
+  const lots=JSON.parse(run('JSON.stringify(syLots.map(l=>l.records.length))'));
+  assert.equal(lots.reduce((n,x)=>n+x,0),total,'tout est parti');
+  assert.ok(lots.every(n=>n<=250),'découpé en lots de 250 au plus, pour ne pas dépasser la taille acceptée');
+  assert.equal(run('syPendingItems().length'),0,'la file est soldée après un envoi complet');
+  assert.match(run('data.syncLog.at(-1).message'),/Envoi complet/);
+  // Le bouton annonce le nombre, donc il n'y a pas de clic à l'aveugle.
+  run('state.view="connectors";render()');
+  assert.match(q('[data-sy-all]').textContent,new RegExp(`${total} enregistrement`));
+  // Un enregistrement reçu dans une collection vide ici n'est pas perdu.
+  run(`data.microStops=[];syApplyLot({seq:5,at:now(),device_id:"DEV-X",device_label:"Sodeplax",site_id:"sodeplax",
+        records:[{collection:"microStops",record:{id:"MS-DISTANT",line_id:"ML-1",cause:"Bourrage",dur_s:40,updated_at:now()}}]},new Set())`);
+  assert.equal(run('data.microStops.length'),1,'la collection est créée au besoin plutôt que de jeter l’enregistrement');
 });

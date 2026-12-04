@@ -61,13 +61,30 @@ function syCursor() { return Number(data.meta?.sync_cursor || 0) || 0; }
 
 /* ---------- Ce qu'on envoie ---------- */
 
+/* Les collections qui voyagent : tout ce que `data` porte comme liste d'enregistrements identifiés,
+   sauf les files et journaux de la synchronisation elle-même. Dérivé à l'exécution, donc un module
+   ajouté plus tard est couvert sans rien changer ici. `recordMeta` ne résout que douze collections :
+   s'appuyer sur lui laissait les gains, les machines, les relevés TRS et les micro-arrêts au bord
+   de la route. */
+const SY_SKIP = new Set(["syncQueue", "syncLog", "syncInbox", "activity"]);
+function syCollections() {
+  return Object.keys(data).filter((key) => !SY_SKIP.has(key) && Array.isArray(data[key])
+    && data[key].some((row) => row && typeof row === "object" && row.id));
+}
+function syFind(id) {
+  for (const key of syCollections()) {
+    const row = data[key].find((r) => r && r.id === id);
+    if (row) return { key, row };
+  }
+  return null;
+}
 function syPendingItems() { return (data.syncQueue || []).filter((item) => item.status === "pending"); }
 function syOutgoing() {
   const pending = syPendingItems();
   if (!pending.length) return null;
   const events = pending.map((item) => (data.activity || []).find((event) => event.id === item.event_id)).filter(Boolean);
   const ids = [...new Set(pending.map((item) => item.record_id).filter(Boolean))];
-  const records = ids.map((id) => recordMeta(id)).filter(Boolean).map((info) => ({ collection: info.key, record: clone(info.row) }));
+  const records = ids.map((id) => syFind(id)).filter(Boolean).map((info) => ({ collection: info.key, record: clone(info.row) }));
   return { items: pending, body: { contract: SY_CONTRACT, device_id: syDeviceId(), device_label: syDeviceLabel(),
     site_id: state.site || "group", app_version: typeof APP_VERSION === "string" ? APP_VERSION : "", events, records } };
 }
@@ -106,7 +123,8 @@ function syApplyLot(lot, blocked) {
   let applied = 0, conflicts = 0;
   for (const entry of lot.records || []) {
     const key = entry?.collection, incoming = entry?.record;
-    if (!key || !incoming || !incoming.id || !Array.isArray(data[key])) continue;
+    if (!key || !incoming || !incoming.id || SY_SKIP.has(key)) continue;
+    if (!Array.isArray(data[key])) data[key] = [];
     const at = index(data[key], incoming.id);
     const local = at < 0 ? null : data[key][at];
     if (local && blocked.has(incoming.id)) { syInbox(lot, key, incoming, "conflit"); conflicts++; continue; }
@@ -170,6 +188,42 @@ async function sySync({ quiet = true } = {}) {
     return null;
   } finally { sySyncing = false; }
 }
+/* LA BASCULE. Un appareil qui a travaillé des mois a son contenu en local, mais sa file ne décrit
+   que ce qui a bougé depuis qu'elle existe : les enregistrements jamais retouchés n'y sont pas. Ce
+   bouton envoie tout le contenu de l'appareil une fois, au moment du changement d'adresse. Rien n'est
+   détruit : le service ne fait qu'ajouter des lots, et la règle de conflit s'applique comme d'habitude. */
+function syAllSnapshots() {
+  const out = [];
+  for (const key of syCollections())
+    for (const row of data[key]) if (row && row.id) out.push({ collection: key, record: clone(row) });
+  return out;
+}
+async function syPushAll() {
+  if (!syConfigured()) return toast("Renseignez d’abord l’adresse du service et le jeton.");
+  const snapshots = syAllSnapshots();
+  if (!snapshots.length) return toast("Rien à envoyer : cet appareil n’a aucun enregistrement.");
+  const size = 250;
+  try {
+    for (let i = 0; i < snapshots.length; i += size) {
+      await syFetch("/events", { method: "POST", body: JSON.stringify({ contract: SY_CONTRACT,
+        device_id: syDeviceId(), device_label: syDeviceLabel(), site_id: state.site || "group",
+        app_version: typeof APP_VERSION === "string" ? APP_VERSION : "", events: [], records: snapshots.slice(i, i + size) }) });
+      toast(`Envoi en cours… ${Math.min(i + size, snapshots.length)} / ${snapshots.length}`);
+    }
+  } catch (error) {
+    data.meta.sync_error = error.message || String(error);
+    save();
+    return toast(`Envoi interrompu : ${data.meta.sync_error}. Rien n’est perdu, vous pouvez relancer.`);
+  }
+  const stamp = now();
+  for (const item of syPendingItems()) { item.status = "sent"; item.sent_at = stamp; }
+  data.meta.sync_error = "";
+  syLog(`Envoi complet : ${snapshots.length} enregistrement(s) de ${syCollections().length} collection(s).`);
+  save();
+  toast(`${snapshots.length} enregistrement(s) envoyé(s). Les autres appareils les verront à leur prochaine synchronisation.`);
+  render();
+}
+
 async function syTest() {
   const c = syConfig();
   if (!c.url) return toast("Renseignez d’abord l’adresse du service.");
@@ -204,6 +258,8 @@ function sySettingsBlock() {
         <button type="button" class="btn ghost" data-sy-test>Tester le service</button>
         <button type="button" class="btn ghost" data-sy-now>Synchroniser maintenant</button></div>
     </form>
+    <div class="sy-switchover"><p class="hint"><b>Au moment de la bascule, une seule fois par appareil :</b> la file d’attente ne décrit que ce qui a bougé depuis qu’elle existe. Pour que le contenu déjà saisi ici parte aussi, envoyez-le en entier. Rien n’est détruit : le service ne fait qu’ajouter.</p>
+      <button type="button" class="btn secondary" data-sy-all>Envoyer tout le contenu de cet appareil · ${syAllSnapshots().length} enregistrement(s)</button></div>
     <p class="hint sy-warn"><b>Ce que le jeton n’est pas :</b> il est le même pour tous les appareils et il vit dans le navigateur. Il empêche un inconnu d’écrire dans le journal ; il n’identifie pas les personnes. Tant qu’il n’y a pas de comptes nominatifs, une action confidentielle reste discrète, pas protégée.</p>
     <p class="hint">Identifiant de cet appareil : <code>${esc(syDeviceId())}</code></p></section>`;
 }
@@ -246,6 +302,7 @@ function syInboxBlock() {
       syTest();
     }));
     root.querySelectorAll("[data-sy-now]").forEach((b) => (b.onclick = () => sySync({ quiet: false })));
+    root.querySelectorAll("[data-sy-all]").forEach((b) => (b.onclick = () => { b.disabled = true; syPushAll().finally(() => { b.disabled = false; }); }));
   };
 
   /* Le minuteur ne part qu'une fois, et ne fait rien tant qu'aucun service n'est renseigné. */
