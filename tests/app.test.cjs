@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
-const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','referentiel.js','synchro.js','boot.js'];
+const scripts=['lean-library.js','v5.js','experience.js','workflows.js','fieldwork.js','documents-ui.js','dashboards.js','os-core.js','os-views.js','os-audits.js','os-vsm.js','os-app.js','os-improvements.js','actions-plan.js','ux-shell.js','journee.js','indicateurs.js','maturite.js','hoshin.js','modeles.js','calepin.js','etonnement.js','cinqs.js','audit50.js','standards.js','smed.js','causes.js','tpm.js','polyvalence.js','idees.js','equilibrage.js','sqcdp-jour.js','vsm-flux.js','pratiques.js','bibliotheque.js','signaux.js','releve.js','chantiers.js','formation.js','roadmap-revue.js','avant-apres.js','ecarts.js','journal.js','parametres.js','connecteurs.js','reunions.js','cascade.js','microarrets.js','trs.js','gains.js','environnement.js','nc.js','echantillotheque.js','tour.js','ergonomie.js','top5.js','panneau.js','exemple-groupe.js','pilotage-panneau.js','investissements.js','confidentiel.js','avancement.js','charge.js','vierge.js','referentiel.js','synchro.js','top5-planche.js','boot.js'];
 function app(t,stored,url='https://bia.example/bia-production-system/'){
   const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
   const html=fs.readFileSync('index.html','utf8').replace(/<script[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,'');
@@ -36,8 +36,8 @@ test('Référentiel, écrans, profils, outils existants et cache cohérent',t=>{
   run('closeModal();newSignalForm()');assert.equal(q('#signalSite').options.length,1);
   run('closeModal();gembaForm()');assert.ok(q('#jnStartForm'));assert.equal(q('[data-jn-site]'),null,'Un seul site autorisé : aucun choix de site');
   for(const file of scripts.concat(['index.html','service-worker.js'])){const s=fs.readFileSync(file,'utf8');assert.doesNotMatch(s,/\bSite [1-9]\b|PLAN DES 100 PREMIERS JOURS/);}
-  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-60-0/);
-  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.60.0'),'Toutes les ressources doivent porter la même version');
+  const sw=fs.readFileSync('service-worker.js','utf8');for(const file of scripts)assert.ok(sw.includes(file));assert.match(sw,/v8-61-0/);
+  const releaseTags=[...fs.readFileSync('index.html','utf8').matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(x=>x[1]);assert.ok(releaseTags.length>=10);assert.ok(releaseTags.every(x=>x==='8.61.0'),'Toutes les ressources doivent porter la même version');
   assert.equal(run('TEMPLATES.every(t=>DOCUMENT_SCHEMAS[t.type])'),true);
   assert.equal(run('documentProgress("A3",documentValues(data.documents[0])).done'),run('documentProgress("A3",initialDocumentData("A3",data.problems.find(p=>p.id===data.documents[0].problem_id))).done'));
 });
@@ -1024,4 +1024,84 @@ test('Bascule : tout le contenu de l’appareil part, toutes collections compris
   run(`data.microStops=[];syApplyLot({seq:5,at:now(),device_id:"DEV-X",device_label:"Sodeplax",site_id:"sodeplax",
         records:[{collection:"microStops",record:{id:"MS-DISTANT",line_id:"ML-1",cause:"Bourrage",dur_s:40,updated_at:now()}}]},new Set())`);
   assert.equal(run('data.microStops.length'),1,'la collection est créée au besoin plutôt que de jeter l’enregistrement');
+});
+
+test('Planche TOP 5 : le plan d’un site sur une feuille, lisible debout',t=>{
+  const a=app(t),{run,q}=a;
+  run('state.role="lean";state.site="marzin";state.view="actions";render()');
+  assert.ok(q('[data-tp-sheet]'),'l’appel à la planche est sur la page du plan');
+  // Priorité : le retard d'abord, puis la semaine, puis le reste ; dix-huit lignes au plus.
+  const g=JSON.parse(run('JSON.stringify(tpGroups("marzin"))'));
+  assert.ok(g.shown<=18,`au plus dix-huit actions affichées (${g.shown})`);
+  assert.equal(g.shown+g.hidden,g.total,'ce qui ne tient pas est compté, pas oublié');
+  const ordre=g.groups.map(x=>x.id);
+  assert.deepEqual(ordre,[...ordre].sort((x,y)=>['late','week','rest'].indexOf(x)-['late','week','rest'].indexOf(y)),'retard, puis semaine, puis reste');
+  // La feuille porte le site, les chiffres, et la colonne vierge pour le stylo.
+  run('tpOpen("marzin")');
+  const s=q('.tp-sheet');
+  assert.ok(s,'la planche s’ouvre');
+  assert.match(s.textContent,/Marzin/);
+  assert.ok(q('.tp-figs span'),'le bandeau de chiffres est là');
+  assert.ok(q('.tp-table th.tp-note'),'la colonne « Point du jour » existe');
+  assert.equal(q('.tp-table tbody .tp-note').textContent.trim(),'','elle est vide, c’est fait pour écrire dessus');
+  assert.equal(a.all('.tp-table tbody tr.tp-grouprow').length,g.groups.length);
+  assert.ok(a.all('.tp-table tbody tr:not(.tp-grouprow):not(.tp-more)').length<=18);
+  // Le format A3 n'est posé que pendant que la planche est ouverte.
+  assert.ok(run('!!document.getElementById("tpPage")'),'la taille de page A3 est posée');
+  assert.match(run('document.getElementById("tpPage").textContent'),/A3 landscape/);
+  run('closeModal()');
+  assert.equal(run('!!document.getElementById("tpPage")'),false,'elle est retirée à la fermeture, les autres impressions restent en A4');
+  // Une action confidentielle ne s'affiche pas sur une feuille punaisée au mur.
+  run(`const x=data.actions.find(a=>a.site_id==="marzin"&&isOpenAction(a));window.tpCache=x.id;
+       commitData(()=>{data.actions.find(a=>a.id===tpCache).confidential=true});state.role="teamlead";`);
+  assert.ok(!JSON.stringify(JSON.parse(run('JSON.stringify(tpGroups("marzin").groups.map(gr=>gr.shown.map(x=>x.id)))'))).includes(run('tpCache')),
+    'le chef d’équipe ne voit pas l’action confidentielle sur la planche');
+});
+
+test('Application vide : ce qui part, ce qui reste',t=>{
+  const a=app(t),{run,q}=a;
+  run('state.role="lean";state.site="group";state.view="account";render()');
+  assert.ok(q('.vg-block'),'le bloc est sur la page Compte');
+  // Le vidage garde la structure et l'adresse du serveur, et met de côté une copie.
+  run('sySet({url:"https://amco-bia.bia.local/sync",token:"JETON-DE-TEST-LONG",label:"Marzin",on:true})');
+  const avant={actions:run('data.actions.length'),machines:run('data.machines.length'),zones:run('data.zones.length'),dev:run('syDeviceId()')};
+  assert.ok(avant.actions>0,'on part d’un appareil qui porte la démonstration');
+  run('vgWipe()');
+  assert.equal(run('data.actions.length'),0,'les actions fictives sont parties');
+  assert.equal(run('data.signals.length'),0);
+  assert.equal(run('data.gembas.length'),0);
+  assert.equal(run('data.machines.length'),avant.machines,'les machines du référentiel restent : c’est la structure');
+  assert.equal(run('data.zones.length'),avant.zones,'les zones aussi');
+  assert.equal(run('data.meta.demo'),false,'l’appareil n’est plus en démonstration');
+  assert.equal(run('data.settings.sync.url'),'https://amco-bia.bia.local/sync','l’adresse du serveur est conservée');
+  assert.equal(run('syDeviceId()'),avant.dev,'l’identité de l’appareil est conservée');
+  assert.ok(run(`!!localStorage.getItem(STORAGE_KEY+"-avant-vidage")`),'une copie est gardée avant remplacement');
+  run('render()');
+  assert.ok(q('[data-vg-before]'),'la copie est téléchargeable');
+  // Le vidage refuse d'effacer de vraies saisies.
+  run('commitData(()=>{data.actions.push({id:"AC-VRAIE",site_id:"marzin",title:"Vraie saisie",status:"À faire",family:"Flux",created_at:now(),updated_at:now()})});vgWipe()');
+  assert.equal(run('data.actions.length'),1,'il refuse de vider un appareil qui porte des saisies réelles');
+  assert.equal(run('data.actions[0].id'),'AC-VRAIE');
+  // Et seul un administrateur peut le faire.
+  run('state.role="teamlead";render()');
+  assert.equal(q('.vg-block'),null,'le bloc n’apparaît pas pour un chef d’équipe');
+});
+
+test('Démarrage à vide : un appareil neuf n’a aucun contenu fictif, mais toute la structure',t=>{
+  const a=app(t),{run}=a;
+  // Ce que produit le vidage, qui est aussi ce que voit un appareil neuf.
+  const v=JSON.parse(run(`JSON.stringify((()=>{const f=vgEmpty(null);return {
+      actions:f.actions.length,signals:f.signals.length,gembas:f.gembas.length,problems:f.problems.length,
+      people:f.people.length,demo:!!f.meta.demo,
+      machines:f.machines.length,zones:f.zones.length,workshops:f.workshops.filter(w=>!w.archived_at).length,
+      sites:f.sites.length,kpis:f.kpis.length};})())`));
+  assert.deepEqual([v.actions,v.signals,v.gembas,v.problems,v.people],[0,0,0,0,0],'aucun contenu fictif');
+  assert.equal(v.demo,false);
+  assert.equal(v.machines,39,'les 39 machines du référentiel sont là');
+  assert.equal(v.zones,13,'les 13 zones aussi');
+  assert.equal(v.workshops,10,'4 ateliers déclarés à Marzin, 1 à Sodeplax, et l’atelier par défaut des 5 sites dont la structure reste à déclarer');
+  assert.ok(v.sites>0&&v.kpis>0,'sites et indicateurs sont de la structure, pas du contenu');
+  // Le drapeau des tests est ce qui garde le scénario de formation ici.
+  assert.equal(run('VG_FRESH'),false,'sous test, l’application garde la démonstration');
+  assert.equal(run('!!window.__biaTests'),true);
 });
