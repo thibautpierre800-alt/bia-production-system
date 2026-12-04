@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.59.0
+
+### Les données partagées entre les sites
+
+C'était la demande, répétée trois fois : « je veux que si une modification se fait sur un site, je puisse la voir d'où je suis. » C'est ce que fait cette version.
+
+Jusqu'ici le serveur ne servait que la page. Chaque appareil téléchargeait les mêmes fichiers et gardait ses propres saisies. Il manquait un destinataire aux écritures : c'est le service de synchronisation, livré à côté de l'application — un fichier unique, aucune dépendance, aucun moteur de base de données à installer. Il reçoit des lots de changements, les numérote dans l'ordre d'arrivée, et les rend à qui demande ce qui est arrivé depuis tel numéro. Rien d'autre : l'application sait fusionner, le service ne fait que tenir le journal, en ajout en fin de fichier, donc une coupure de courant ne peut pas abîmer ce qui était déjà écrit.
+
+L'application envoie la file d'attente qu'elle tenait déjà depuis la 8.30, avec l'instantané de chaque enregistrement touché, et redemande ce que les autres appareils ont envoyé. Un instantané plutôt qu'une opération à rejouer : rejouer suppose que les deux appareils soient partis du même état, ce qu'on ne peut pas garantir avec des postes qui travaillent hors ligne.
+
+La règle de conflit est dite une fois et tenue partout. Entre deux versions d'un même enregistrement, la plus récemment modifiée gagne. Sauf si l'appareil a lui-même une modification non encore envoyée sur cet enregistrement : alors le local est conservé, et le conflit s'inscrit dans « Changements venus des autres appareils », à l'écran, avec le nom de l'appareil d'en face. Perdre une saisie faite au poste sans le dire serait pire que tout.
+
+Un réseau coupé ne perd rien. La file attend, le bandeau dit combien de changements attendent, et tout repart à la connexion suivante.
+
+Ce que le partage n'apporte pas encore : des comptes nominatifs. Le jeton est le même pour tous les appareils et vit dans le navigateur. Il empêche un inconnu d'écrire dans le journal ; il n'identifie pas les personnes. Tant que c'est ainsi, une action confidentielle reste discrète et non protégée, et l'écran de réglage le dit.
+
 ## 8.58.0
 
 ### Référentiel commun groupe

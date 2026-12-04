@@ -329,3 +329,7 @@ Rien à faire : la 8.57.0 ne change que l'affichage de la revue.
 ## Retour à 8.57.0
 
 Rien à faire : le référentiel s'applique au premier chargement de la 8.58.0. L'atelier de démonstration de Marzin est archivé, pas supprimé, donc ce qui le citait continue de se résoudre.
+
+## Retour à 8.58.0
+
+Deux choses à installer, dans cet ordre. 1) Le service de synchronisation sur le serveur : node amco-sync.js --port 8787 --data D:\amco-bia\donnees --token UN_SECRET_LONG, puis en service Windows ou en unité systemd. 2) L'application, comme d'habitude. Ensuite, sur chaque appareil : Connecteurs › Partage des données entre les sites, adresse, jeton, nom de l'appareil, et activer. Le bouton « Tester le service » vérifie la liaison avant d'activer.

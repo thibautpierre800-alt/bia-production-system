@@ -374,3 +374,10 @@ Aucun champ ajouté ni modifié : l'habillage ne touche que des feuilles de styl
 
 - `workshops[]`, `zones[]`, `machines[]` : champ `rf` (version du référentiel qui a posé la ligne) ; `rf_retired` sur un atelier de démonstration archivé par le socle.
 - `meta.referentiel` : version du référentiel appliquée sur cet appareil.
+
+## Extension 8.59.0 (additive)
+
+- `settings.sync` : `{ url, token, label, on }` — ne part jamais au service.
+- `meta.device_id` : identité de l'appareil, posée une fois ; `meta.sync_cursor` : dernier lot lu ; `meta.sync_seen_at`, `meta.sync_error`.
+- `syncQueue[]` : `status` passe de `pending` à `sent`, avec `sent_at` et `lot`.
+- `syncInbox[]` : `{ seq, at, device_label, site_id, collection, record_id, title, kind }` où `kind` vaut `nouveau`, `modifié`, `ignoré` ou `conflit` ; 300 entrées au plus.
