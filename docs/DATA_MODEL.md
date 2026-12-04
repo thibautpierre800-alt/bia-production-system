@@ -381,3 +381,7 @@ Aucun champ ajouté ni modifié : l'habillage ne touche que des feuilles de styl
 - `meta.device_id` : identité de l'appareil, posée une fois ; `meta.sync_cursor` : dernier lot lu ; `meta.sync_seen_at`, `meta.sync_error`.
 - `syncQueue[]` : `status` passe de `pending` à `sent`, avec `sent_at` et `lot`.
 - `syncInbox[]` : `{ seq, at, device_label, site_id, collection, record_id, title, kind }` où `kind` vaut `nouveau`, `modifié`, `ignoré` ou `conflit` ; 300 entrées au plus.
+
+## Extension 8.60.0 (additive)
+
+Aucun champ nouveau. `syncQueue[].status` passe à `sent` après un envoi complet.

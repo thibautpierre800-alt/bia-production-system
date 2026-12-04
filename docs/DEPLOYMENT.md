@@ -333,3 +333,7 @@ Rien à faire : le référentiel s'applique au premier chargement de la 8.58.0. 
 ## Retour à 8.58.0
 
 Deux choses à installer, dans cet ordre. 1) Le service de synchronisation sur le serveur : node amco-sync.js --port 8787 --data D:\amco-bia\donnees --token UN_SECRET_LONG, puis en service Windows ou en unité systemd. 2) L'application, comme d'habitude. Ensuite, sur chaque appareil : Connecteurs › Partage des données entre les sites, adresse, jeton, nom de l'appareil, et activer. Le bouton « Tester le service » vérifie la liaison avant d'activer.
+
+## Retour à 8.59.0
+
+Ordre de bascule : installer le service de synchronisation, publier la 8.60.0, puis sur chaque appareil qui détient des données réelles : Connecteurs › Partage des données entre les sites, renseigner adresse et jeton, tester, activer, puis « Envoyer tout le contenu de cet appareil ». Les appareils suivants n'ont qu'à se synchroniser.

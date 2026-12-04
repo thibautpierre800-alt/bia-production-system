@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.60.0
+
+### La bascule, et la synchronisation étendue à tout
+
+Deux corrections pour que le changement d'adresse ne perde rien.
+
+**Toutes les collections voyagent, plus seulement douze.** La 8.59.0 résolvait les instantanés par `recordMeta`, qui ne connaît que douze collections. Les gains, les machines, les zones, les relevés TRS, les micro-arrêts, les idées et la polyvalence étaient donc annoncés au service sans que leur contenu suive. La liste est maintenant dérivée des données elles-mêmes : toute liste d'enregistrements identifiés voyage, sauf les files et journaux de la synchronisation. Un module ajouté plus tard est couvert sans rien changer.
+
+**L'envoi complet, pour le jour de la bascule.** Un appareil qui a travaillé des mois a tout son contenu en local, mais sa file d'attente ne décrit que ce qui a bougé depuis qu'elle existe : les enregistrements jamais retouchés n'y sont pas. Un bouton envoie donc tout le contenu de l'appareil, une fois, découpé en lots de 250 enregistrements. Il annonce le nombre avant le clic, et rien n'est détruit : le service ne fait qu'ajouter des lots, la règle de conflit s'applique comme d'habitude. S'il est interrompu, on relance.
+
+**Un enregistrement reçu dans une collection vide sur cet appareil n'est plus jeté** : la liste est créée au besoin. C'est le cas d'un site qui reçoit des micro-arrêts avant d'en avoir saisi lui-même.
+
 ## 8.59.0
 
 ### Les données partagées entre les sites
