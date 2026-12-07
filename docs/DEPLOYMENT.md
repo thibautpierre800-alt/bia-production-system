@@ -349,3 +349,7 @@ La branche `backup/before-8.62.0-2026-12-07` conserve le commit qui précède. L
 ## Retour à 8.62.0
 
 La branche `backup/before-8.62.1-2026-12-07` conserve le commit de la 8.62.0. La 8.62.1 ne corrige qu'un bug de l'installateur serveur : `installer-amco-bia.ps1` cherchait `1-a-publier` et le `web.config` fourni un niveau au-dessus de lui-même (`..\`) au lieu d'à côté, ce qui faisait échouer l'installation dès la vérification des fichiers. Aucune donnée ni écran de l'application n'est concerné. Revenir à la 8.62.0 consiste à republier son `dist/` et, si besoin, à réutiliser l'ancien paquet serveur (avec le même défaut) en attendant un nouveau correctif.
+
+## Retour à 8.62.1
+
+La branche `backup/before-8.62.2-2026-12-07` conserve le commit de la 8.62.1. La 8.62.2 ne change que le comportement de la dernière étape de l'installateur serveur : un échec de la vérification finale (typiquement un nom DNS pas encore déclaré) n'interrompt plus l'installation et affiche à la place un avertissement avec la marche à suivre. Aucune donnée ni écran de l'application n'est concerné.
