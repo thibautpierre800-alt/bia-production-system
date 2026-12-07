@@ -353,3 +353,7 @@ La branche `backup/before-8.62.1-2026-12-07` conserve le commit de la 8.62.0. La
 ## Retour à 8.62.1
 
 La branche `backup/before-8.62.2-2026-12-07` conserve le commit de la 8.62.1. La 8.62.2 ne change que le comportement de la dernière étape de l'installateur serveur : un échec de la vérification finale (typiquement un nom DNS pas encore déclaré) n'interrompt plus l'installation et affiche à la place un avertissement avec la marche à suivre. Aucune donnée ni écran de l'application n'est concerné.
+
+## Retour à 8.62.2
+
+La branche `backup/before-8.63.0-2026-12-07` conserve le commit de la 8.62.2. La 8.63.0 ajoute un import en masse (CSV) sur le plan d'actions et sur les ateliers, zones, personnes et indicateurs de Paramètres ; aucune donnée existante n'est transformée, et rien n'est envoyé hors du navigateur de la personne qui importe. Revenir à la 8.62.2 fait seulement disparaître les boutons « Importer » ; les fiches déjà importées restent, normalement, dans les données.

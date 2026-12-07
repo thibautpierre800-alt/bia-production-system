@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.63.0
+
+### Importer d'un coup plutôt que saisir ligne par ligne
+
+Trois écrans qui ne savaient créer qu'une fiche à la fois savent maintenant en recevoir beaucoup en une seule opération : le plan d'actions (bouton « Importer », à côté de « + Action »), et dans Paramètres les ateliers, les zones, les personnes et les indicateurs (bouton « Importer… » sur chaque onglet concerné). On colle les lignes copiées d'un tableur (Excel, LibreOffice…), ou on choisit directement un fichier CSV ; un bouton « Modèle vierge » télécharge les bons en-têtes à remplir. Le site et l'atelier se reconnaissent par leur nom, pas par un identifiant technique.
+
+Cette opération reste entièrement dans le navigateur de la personne qui importe : rien de ce qui est collé ou choisi ne part vers GitHub ni vers un serveur, et aucune donnée d'exemple n'a été ajoutée au code. Les lignes importées rejoignent ensuite les autres appareils de la même façon que toute saisie normale, par le service de synchronisation déjà en place. Une ligne incomplète ou qui désigne un site, un atelier ou un code déjà pris n'est pas importée ; un rapport détaille chaque ligne écartée et pourquoi, sans jamais bloquer les lignes correctes du même fichier.
+
 ## 8.62.2
 
 ### La vérification finale ne bloque plus l'installation

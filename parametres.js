@@ -64,6 +64,101 @@ function pmHealth(tab = "sites") {
 
 function pmEdit(key, id, label = "Modifier") { return osButton(label, "edit", { key, id }); }
 function pmNew(key, label, preset = {}, primary = false) { return osButton(label, "new", { key, preset }, !primary); }
+/* ---------- Import en masse depuis un fichier (CSV) ----------
+ * Couvre ateliers, zones, personnes et indicateurs : ce que Paramètres sait
+ * déjà créer un par un via OS_FORMS, mais en lot. Ne passe ni par GitHub ni
+ * par un accès serveur : la donnée collée ou choisie reste dans le
+ * navigateur de la personne qui importe. */
+
+function pmParseDate(s) {
+  s = String(s || "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined;
+}
+function pmFieldOptions(type, row) {
+  if (type === "site") return SITES.map((s) => [s.id, s.name]);
+  if (type === "workshop") return data.workshops.filter((w) => w.site_id === row.site_id && !w.archived_at).map((w) => [w.id, w.name]);
+  if (type === "roles") return Object.entries(ROLES).map(([id, r]) => [id, r.label]);
+  if (type.includes("|")) return type.split("|").map((p) => (p.includes(":") ? [p.slice(0, p.indexOf(":")), p.slice(p.indexOf(":") + 1)] : [p, p]));
+  return null;
+}
+function pmFieldValue(field, raw, row) {
+  const [, label, type, required] = field, v = String(raw ?? "").trim();
+  if (!v) return required ? { error: `« ${label} » est obligatoire.` } : { value: null };
+  if (type === "number") { const n = Number(v.replace(",", ".")); return Number.isFinite(n) ? { value: n } : { error: `« ${label} » : nombre invalide (${v}).` }; }
+  if (type === "date") { const d = pmParseDate(v); return d === undefined ? { error: `« ${label} » : date invalide (${v}).` } : { value: d }; }
+  if (["text", "email", "textarea"].includes(type)) return { value: v };
+  const options = pmFieldOptions(type, row);
+  if (options) {
+    const f = mdFold(v);
+    const hit = options.find(([id, lbl]) => mdFold(id) === f || mdFold(lbl) === f);
+    return hit ? { value: hit[0] } : { error: `« ${label} » : valeur « ${v} » non reconnue.` };
+  }
+  return { value: v };
+}
+function pmImportTemplate(key) {
+  const schema = OS_FORMS[key], header = schema.fields.map((f) => f[0]).join(";");
+  const blob = new Blob([header + "\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `${key}-modele.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function pmImportReport(summary, issues) {
+  modal("Import", `<p>${esc(summary)}</p>${issues.length ? `<ul class="pm-todo">${issues.slice(0, 50).map((x) => `<li><div><span>${esc(x)}</span></div></li>`).join("")}</ul>${issues.length > 50 ? `<p class="hint">${issues.length - 50} autre${issues.length - 50 > 1 ? "s" : ""} remarque${issues.length - 50 > 1 ? "s" : ""} non affichée${issues.length - 50 > 1 ? "s" : ""}.</p>` : ""}` : ""}<div class="form-actions"><button type="button" class="btn" data-close-modal>Fermer</button></div>`);
+}
+function pmImportForm(key) {
+  if (!osIsAdmin()) return toast("Configuration réservée à l’administration Groupe.");
+  const schema = OS_FORMS[key], columns = schema.fields.map((f) => f[0]).join(";");
+  const legend = schema.fields.map((f) => `${f[0]} (${f[1]}${f[3] ? ", obligatoire" : ""})`).join(" · ");
+  modal(`Importer · ${schema.title}`, `<form id="pmImportForm" class="jn-form">
+    <p class="hint">Colle les lignes depuis un tableur (Excel, LibreOffice…), ou choisis un fichier. Reste entièrement dans ton navigateur : rien n’est envoyé ailleurs qu’à l’application. Première ligne = en-têtes, dans cet ordre :</p>
+    <p class="nc-cols"><code>${esc(columns)}</code></p>
+    <p class="hint">${esc(legend)}</p>
+    <label class="field">Données<textarea id="pmImportCsv" rows="8"></textarea></label>
+    <label class="field">Ou un fichier CSV<input id="pmImportFile" type="file" accept=".csv,text/csv,text/plain"></label>
+    <div class="form-actions"><button class="btn jn-big">Importer</button><button type="button" class="btn ghost" data-pm-import-template>Modèle vierge (.csv)</button><button type="button" class="btn ghost" data-close-modal>Annuler</button></div></form>`);
+  $("pmImportFile").onchange = async () => { const f = $("pmImportFile").files[0]; if (f) $("pmImportCsv").value = await f.text(); };
+  $("modalContent").querySelector("[data-pm-import-template]").onclick = () => pmImportTemplate(key);
+  $("pmImportForm").onsubmit = (e) => {
+    e.preventDefault();
+    const lines = $("pmImportCsv").value.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return toast("Les en-têtes et au moins une ligne.");
+    const sep = lines[0].includes(";") ? ";" : ",";
+    const head = lines[0].split(sep).map((h) => mdFold(h).trim());
+    const ixByField = {};
+    schema.fields.forEach((f) => { ixByField[f[0]] = head.findIndex((h) => h === mdFold(f[0])); });
+    const missing = schema.fields.filter((f) => ixByField[f[0]] < 0).map((f) => f[0]);
+    if (missing.length) return toast(`Colonne(s) manquante(s) : ${missing.join(", ")}.`);
+    const rowsRaw = lines.slice(1).map((l) => l.split(sep));
+    const issues = [];
+    let added = 0;
+    if (!commitData(() => {
+      rowsRaw.forEach((c, i) => {
+        const n = i + 2, row = {};
+        let bad = false;
+        for (const field of schema.fields) {
+          const r = pmFieldValue(field, c[ixByField[field[0]]], row);
+          if (r.error) { issues.push(`Ligne ${n} : ${r.error} — ignorée.`); bad = true; break; }
+          row[field[0]] = r.value;
+        }
+        if (bad) return;
+        if (row.site_id === "group" && !["users", "kpis"].includes(key)) row.site_id = OPERATIONAL_SITES[0]?.id;
+        if (key === "users") row.active = row.active === "true";
+        if (key === "kpis") row.active = true;
+        try { osCheckForm(key, row, null); osUpsert(key, row); added++; }
+        catch (err) { issues.push(`Ligne ${n} : ${err.message} — ignorée.`); }
+      });
+    })) return;
+    if (!added) return pmImportReport("Rien d’importé.", issues);
+    closeModal(); osInit(); render();
+    const summary = `${added} ligne${added > 1 ? "s" : ""} importée${added > 1 ? "s" : ""}${issues.length ? `, ${issues.length} remarque${issues.length > 1 ? "s" : ""} (détail ci-dessous)` : ""}.`;
+    if (issues.length) pmImportReport(summary, issues); else toast(summary);
+  };
+}
+function pmImportBtn(key, label = "Importer") { return `<button type="button" class="btn ghost" data-pm-import="${key}">${label}</button>`; }
+
 function pmSites() {
   const ws = osActive(data.workshops), zs = osActive(data.zones), us = osActive(data.users);
   const rows = osActive(data.sites).slice().sort((a, b) => (a.kind === "group" ? -1 : b.kind === "group" ? 1 : String(a.name).localeCompare(String(b.name), "fr")));
@@ -77,7 +172,7 @@ function pmSites() {
 }
 function pmWorkshops() {
   const ws = osActive(data.workshops), zs = osActive(data.zones);
-  return `<div class="pm-head">${listSearch("Rechercher un atelier ou une zone")}</div>${OPERATIONAL_SITES.map((s) => {
+  return `<div class="pm-head">${listSearch("Rechercher un atelier ou une zone")}${pmImportBtn("workshops", "Importer des ateliers")}${pmImportBtn("zones", "Importer des zones")}</div>${OPERATIONAL_SITES.map((s) => {
     const mine = ws.filter((w) => w.site_id === s.id);
     return `<section class="pm-group" data-search-row><div class="pm-group-head"><h3>${esc(s.name)}</h3>${pmNew("workshops", "+ Atelier", { site_id: s.id })}</div>${mine.length ? `<ul class="pm-rows">${mine.map((w) => {
       const zones = zs.filter((z) => z.workshop_id === w.id);
@@ -87,7 +182,7 @@ function pmWorkshops() {
 }
 function pmUsers() {
   const us = osActive(data.users), groups = [{ id: "group", name: "Groupe" }, ...OPERATIONAL_SITES];
-  return `<div class="pm-head">${listSearch("Rechercher une personne")}${pmNew("users", "+ Personne", {}, true)}</div><p class="hint pm-note">Profils locaux : ils servent aux listes et aux rappels, ils ne remplacent pas une authentification serveur.</p>${groups.map((g) => {
+  return `<div class="pm-head">${listSearch("Rechercher une personne")}${pmImportBtn("users", "Importer des personnes")}${pmNew("users", "+ Personne", {}, true)}</div><p class="hint pm-note">Profils locaux : ils servent aux listes et aux rappels, ils ne remplacent pas une authentification serveur.</p>${groups.map((g) => {
     const mine = us.filter((u) => (u.site_id || "group") === g.id);
     if (!mine.length && g.id === "group") return "";
     return `<section class="pm-group"><div class="pm-group-head"><h3>${esc(g.name)}</h3>${g.id !== "group" ? pmNew("users", "+ Personne", { site_id: g.id }) : ""}</div>${mine.length ? `<ul class="pm-rows">${mine.map((u) => {
@@ -105,7 +200,7 @@ function pmScale(k) {
 }
 function pmKpis() {
   const kpis = osActive(data.kpis).slice().sort((a, b) => "SQCDP".indexOf(a.axis) - "SQCDP".indexOf(b.axis));
-  return `<div class="pm-head">${listSearch("Rechercher un indicateur")}${pmNew("kpis", "+ Indicateur", {}, true)}</div><div class="pm-grid">${kpis.map((k) => {
+  return `<div class="pm-head">${listSearch("Rechercher un indicateur")}${pmImportBtn("kpis", "Importer des indicateurs")}${pmNew("kpis", "+ Indicateur", {}, true)}</div><div class="pm-grid">${kpis.map((k) => {
     const sites = OPERATIONAL_SITES.filter((s) => osLatest(s.id, k.id)), last = sites.map((s) => osLatest(s.id, k.id).period).sort().at(-1), u = typeof inUnit === "function" ? inUnit(k) : k.unit;
     const miss = [pmBlank(k.owner) ? "propriétaire" : "", pmBlank(k.definition) ? "définition" : "", pmBlank(k.formula) ? "formule" : "", pmBlank(k.source) ? "source" : ""].filter(Boolean);
     return `<article class="pm-card pm-kpi" data-search-row><header><div><small><span class="pm-axis a-${esc(k.axis || "")}">${esc(k.axis || "?")}</span> ${esc(PM_AXIS[k.axis] || "Axe à choisir")} · ${esc(k.frequency || "fréquence ?")}</small><h3>${esc(k.name)}</h3></div>${pmEdit("kpis", k.id)}</header>
@@ -140,6 +235,7 @@ function pmBind(root = document) {
     state.adminTab = tab; render();
     document.querySelector(".pm-tabs")?.scrollIntoView({ block: "start", behavior: "smooth" });
   }));
+  root.querySelectorAll("[data-pm-import]").forEach((b) => (b.onclick = () => pmImportForm(b.dataset.pmImport)));
 }
 const pmOsBindBase = osBind;
 osBind = function () { const out = pmOsBindBase.apply(this, arguments); pmBind(document); return out; };

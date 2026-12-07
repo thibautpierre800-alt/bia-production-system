@@ -204,7 +204,7 @@ function renderActions() {
     body = sections.filter((s) => s.list.length).map((s) => `<section class="ap-section" aria-label="${esc(s.title)}"><div class="ap-section-head"><h2 class="${s.tone}">${esc(s.title)} · ${s.list.length}</h2>${s.hint ? `<span class="hint">${esc(s.hint)}</span>` : ""}</div>${s.list.map((a) => apRow(a)).join("")}</section>`).join("")
       || `<div class="empty">Aucune action pour ce filtre. <button type="button" class="chip" data-ap-clear>Tout afficher</button></div>`;
   }
-  const buttons = readonly ? "" : `<div class="ap-head-actions">${queue.length ? '<button type="button" class="btn secondary" data-ap-review>Faire le point</button>' : ""}<button type="button" class="btn" data-ap-quick>+ Action</button></div>`;
+  const buttons = readonly ? "" : `<div class="ap-head-actions">${queue.length ? '<button type="button" class="btn secondary" data-ap-review>Faire le point</button>' : ""}<button type="button" class="btn secondary" data-ap-import>Importer</button><button type="button" class="btn" data-ap-quick>+ Action</button></div>`;
   const me = apMe(), ownerPick = `<label class="ap-owner-pick"><span class="ap-sr">Pilote</span><select data-action-owner-filter aria-label="Pilote"><option value="all">Tous pilotes</option>${me ? `<option value="me" ${state.actionOwner === "me" ? "selected" : ""}>Mes actions</option>` : ""}${owners.map((o) => `<option value="${esc(o)}" ${state.actionOwner === o ? "selected" : ""}>${esc(o)}</option>`).join("")}<option value="none" ${state.actionOwner === "none" ? "selected" : ""}>À désigner</option></select></label>`;
   const more = view === "board" ? "" : `<details class="ap-more"${state.apMoreOpen ? " open" : ""}><summary>Filtres</summary><div class="ap-more-body">
       ${view === "todo" ? `<label class="inline-filter">Regrouper par <select data-action-group>${[["due", "Échéance"], ["owner", "Pilote"], ["family", "Famille"], ["site", "Site"]].map(([v, l]) => `<option value="${v}" ${group === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
@@ -447,6 +447,117 @@ function apQuickForm() {
   };
 }
 
+/* ---------- Import en masse depuis un fichier (CSV) ----------
+ * Ne passe ni par GitHub ni par un accès serveur : la donnée collée ou choisie
+ * reste dans le navigateur de la personne qui importe, et part ensuite par le
+ * service de synchronisation comme toute saisie normale. */
+
+const AP_IMPORT_COLUMNS = "titre;site;atelier;pilote;priorite;famille;statut;echeance;description";
+
+function apImportParseDate(s) {
+  s = String(s || "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined;
+}
+function apImportMatch(value, list) {
+  const f = mdFold(value).trim();
+  if (!f) return null;
+  return list.find((x) => mdFold(x) === f) || null;
+}
+function apImportSite(name) {
+  const f = mdFold(name).trim();
+  if (!f) return null;
+  return OPERATIONAL_SITES.find((s) => mdFold(s.name) === f || mdFold(s.id) === f) || null;
+}
+function apImportWorkshop(name, siteId) {
+  const f = mdFold(name).trim();
+  if (!f) return null;
+  return data.workshops.find((w) => w.site_id === siteId && mdFold(w.name) === f) || null;
+}
+function apImportTemplate() {
+  const blob = new Blob([AP_IMPORT_COLUMNS + "\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "plan-actions-modele.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function apImportReport(summary, issues) {
+  modal("Import du plan d’actions", `<p>${esc(summary)}</p>${issues.length ? `<ul class="pm-todo">${issues.slice(0, 50).map((x) => `<li><div><span>${esc(x)}</span></div></li>`).join("")}</ul>${issues.length > 50 ? `<p class="hint">${issues.length - 50} autre${issues.length - 50 > 1 ? "s" : ""} remarque${issues.length - 50 > 1 ? "s" : ""} non affichée${issues.length - 50 > 1 ? "s" : ""}.</p>` : ""}` : ""}<div class="form-actions"><button type="button" class="btn" data-close-modal>Fermer</button></div>`);
+}
+function apImportForm() {
+  if (role().readonly) return;
+  modal("Importer des actions", `<form id="apImportForm" class="jn-form">
+    <p class="hint">Colle les lignes depuis un tableur (Excel, LibreOffice…), ou choisis un fichier. Reste entièrement dans ton navigateur : rien n’est envoyé ailleurs qu’à l’application. Première ligne = en-têtes, dans cet ordre (le site et l’atelier doivent déjà exister dans Paramètres) :</p>
+    <p class="nc-cols"><code>${AP_IMPORT_COLUMNS}</code></p>
+    <p class="hint">Seuls « titre » et « pilote » sont obligatoires. Priorité : Critique, Haute ou Normale. Statut : Ouverte, En cours, Standby, À vérifier ou Clôturée (vide = Ouverte). Date au format AAAA-MM-JJ ou JJ/MM/AAAA.</p>
+    <label class="field">Données<textarea id="apImportCsv" rows="8" placeholder="Changer le guide usé;Marzin;Débit;Yannick;Haute;Sécurité;Ouverte;2026-12-15;Guide fissuré, remplacement commandé"></textarea></label>
+    <label class="field">Ou un fichier CSV<input id="apImportFile" type="file" accept=".csv,text/csv,text/plain"></label>
+    <div class="form-actions"><button class="btn jn-big">Importer</button><button type="button" class="btn ghost" data-ap-import-template>Modèle vierge (.csv)</button><button type="button" class="btn ghost" data-close-modal>Annuler</button></div></form>`);
+  $("apImportFile").onchange = async () => { const f = $("apImportFile").files[0]; if (f) $("apImportCsv").value = await f.text(); };
+  $("modalContent").querySelector("[data-ap-import-template]").onclick = apImportTemplate;
+  $("apImportForm").onsubmit = (e) => {
+    e.preventDefault();
+    const lines = $("apImportCsv").value.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return toast("Les en-têtes et au moins une action.");
+    const sep = lines[0].includes(";") ? ";" : ",";
+    const head = lines[0].split(sep).map((h) => mdFold(h).trim().replace(/[\s\-.°]+/g, "_").replace(/[^a-z_]/g, ""));
+    const col = (names) => head.findIndex((h) => names.includes(h));
+    const ix = { title: col(["titre", "title", "action"]), site: col(["site"]), workshop: col(["atelier", "workshop"]), owner: col(["pilote", "responsable", "owner"]), priority: col(["priorite", "priority"]), category: col(["famille", "category"]), status: col(["statut", "status"]), due: col(["echeance", "due_date", "date"]), description: col(["description", "contexte"]) };
+    if (ix.title < 0) return toast("Il faut une colonne « titre ».");
+    if (ix.owner < 0) return toast("Il faut une colonne « pilote ».");
+    const rows = lines.slice(1).map((l) => l.split(sep));
+    const toAdd = [], issues = [];
+    rows.forEach((c, i) => {
+      const n = i + 2, g = (k) => (ix[k] >= 0 ? String(c[ix[k]] ?? "").trim() : "");
+      const title = g("title"), owner = g("owner");
+      if (!title || !owner) return issues.push(`Ligne ${n} : titre ou pilote manquant — ignorée.`);
+      const siteName = g("site");
+      let siteId;
+      if (siteName) {
+        const s = apImportSite(siteName);
+        if (!s) return issues.push(`Ligne ${n} : site « ${siteName} » introuvable — ignorée.`);
+        siteId = s.id;
+      } else siteId = state.site !== "group" ? state.site : OPERATIONAL_SITES[0]?.id;
+      if (!allowedSite(siteId, true)) return issues.push(`Ligne ${n} : site « ${siteName || getSiteName(siteId)} » hors de ton périmètre — ignorée.`);
+      let workshopId = null;
+      const wsName = g("workshop");
+      if (wsName) {
+        const w = apImportWorkshop(wsName, siteId);
+        if (!w) issues.push(`Ligne ${n} : atelier « ${wsName} » introuvable pour ce site — importée sans atelier.`);
+        else workshopId = w.id;
+      }
+      let priority = "Normale";
+      const prioRaw = g("priority");
+      if (prioRaw) { const m = apImportMatch(prioRaw, ["Critique", "Haute", "Normale"]); if (!m) issues.push(`Ligne ${n} : priorité « ${prioRaw} » inconnue — mise à Normale.`); priority = m || "Normale"; }
+      let status = "Ouverte";
+      const statusRaw = g("status");
+      if (statusRaw) { const m = apImportMatch(statusRaw, ACTION_STATES); if (!m) issues.push(`Ligne ${n} : statut « ${statusRaw} » inconnu — mis à Ouverte.`); status = m || "Ouverte"; }
+      let category = null;
+      const catRaw = g("category");
+      if (catRaw) { const m = apImportMatch(catRaw, SIGNAL_TYPES); if (!m) issues.push(`Ligne ${n} : famille « ${catRaw} » inconnue — laissée vide.`); category = m; }
+      const dueRaw = g("due"), due = apImportParseDate(dueRaw);
+      if (due === undefined) issues.push(`Ligne ${n} : date « ${dueRaw} » invalide — laissée vide.`);
+      const dueDate = due || null, nowAt = now();
+      toAdd.push({
+        site_id: siteId, workshop_id: workshopId, title, owner,
+        due_date: dueDate, due_date_initial: dueDate, priority, status,
+        progress: status === "Clôturée" ? 100 : status === "À vérifier" ? 90 : status === "En cours" ? 50 : 0,
+        closed_at: status === "Clôturée" ? (dueDate || today()) : null,
+        description: g("description"), category, origin_type: "Import", origin_id: null, observation_id: null,
+        effectiveness: null, verified_by: null, verified_at: null, updates: [], reschedules: [],
+        hold_reason: status === "Standby" ? "Importée en Standby" : "",
+        created_at: nowAt, updated_at: nowAt,
+      });
+    });
+    if (!toAdd.length) return apImportReport("Rien d’importé.", issues);
+    if (!commitData(() => { toAdd.forEach((payload) => { const id = nextId("A", data.actions), a = { id, ...payload }; data.actions.unshift(a); recordHistory(a, a.status, "Importée"); }); })) return;
+    closeModal(); state.view = "actions"; state.actionView = "todo"; state.actionFilter = "all"; render();
+    const summary = `${toAdd.length} action${toAdd.length > 1 ? "s" : ""} importée${toAdd.length > 1 ? "s" : ""}${issues.length ? `, ${issues.length} remarque${issues.length > 1 ? "s" : ""} (détail ci-dessous)` : ""}.`;
+    if (issues.length) apImportReport(summary, issues); else toast(summary);
+  };
+}
+
 /* ---------- Revue guidée ---------- */
 
 function apStartReview() {
@@ -597,6 +708,7 @@ function apBind() {
   if (state.view !== "actions") return;
   document.querySelectorAll("[data-ap-open]").forEach((b) => (b.onclick = () => apOpen(b.dataset.apOpen)));
   document.querySelectorAll("[data-ap-quick]").forEach((b) => (b.onclick = apQuickForm));
+  document.querySelectorAll("[data-ap-import]").forEach((b) => (b.onclick = apImportForm));
   document.querySelectorAll("[data-ap-review]").forEach((b) => (b.onclick = apStartReview));
   document.querySelectorAll(".ap-more").forEach((d) => (d.ontoggle = () => { state.apMoreOpen = d.open; }));
   document.querySelectorAll("[data-action-filter]").forEach((b) => (b.onclick = () => { const k = b.dataset.actionFilter; state.actionFilter = state.actionFilter === k && k !== "all" ? "all" : k; render(); }));
