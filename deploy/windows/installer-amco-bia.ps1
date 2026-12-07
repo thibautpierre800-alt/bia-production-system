@@ -79,7 +79,7 @@ Etape "Verification des droits administrateur" {
   }
 }
 
-$source = Join-Path $here "..\1-a-publier"
+$source = Join-Path $here "1-a-publier"
 Etape "Verification des fichiers a publier" {
   if (-not (Test-Path (Join-Path $source "index.html"))) {
     throw "Dossier '1-a-publier' introuvable ou incomplet a cote de ce script (verifier que le dossier complet du paquet a bien ete decompresse)."
@@ -100,7 +100,7 @@ Etape "Copie de l'application dans $Path" {
   Get-ChildItem -Path $Path -Force | Where-Object { $_.Name -ne "web.config" } | Remove-Item -Recurse -Force
   Copy-Item -Path (Join-Path $source "*") -Destination $Path -Recurse -Force
   $webConfigCible = Join-Path $Path "web.config"
-  $webConfigFourni = Join-Path $here "..\2-configuration-serveur\web.config"
+  $webConfigFourni = Join-Path $here "2-configuration-serveur\web.config"
   if (-not (Test-Path $webConfigCible) -and (Test-Path $webConfigFourni)) {
     Copy-Item $webConfigFourni $webConfigCible
   }

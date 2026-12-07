@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.62.1
+
+### Correction de l'installateur
+
+L'installateur 8.62.0 cherchait le dossier `1-a-publier` un niveau au-dessus de lui-même au lieu d'à côté — une erreur de chemin introduite au moment d'écrire le script, qui faisait échouer l'installation dès la deuxième étape avec « Dossier '1-a-publier' introuvable », même paquet correctement décompressé. Corrigé, ainsi que la même erreur sur `2-configuration-serveur\web.config`. Rien d'autre ne change.
+
 ## 8.62.0
 
 ### L'installation serveur en 2 clics
