@@ -345,3 +345,7 @@ Rien de particulier. Un appareil neuf démarre vide. Un appareil qui porte déj�
 ## Retour à 8.61.0
 
 La branche `backup/before-8.62.0-2026-12-07` conserve le commit qui précède. La 8.62.0 ne change aucune donnée ni aucun écran : elle ajoute `deploy/windows/` (installateur IIS en 2 clics) et les numéros de version des fichiers publiés. Revenir à la 8.61.0 consiste à republier son `dist/` ; les appareils gardent leurs données comme pour toute mise à jour sans migration.
+
+## Retour à 8.62.0
+
+La branche `backup/before-8.62.1-2026-12-07` conserve le commit de la 8.62.0. La 8.62.1 ne corrige qu'un bug de l'installateur serveur : `installer-amco-bia.ps1` cherchait `1-a-publier` et le `web.config` fourni un niveau au-dessus de lui-même (`..\`) au lieu d'à côté, ce qui faisait échouer l'installation dès la vérification des fichiers. Aucune donnée ni écran de l'application n'est concerné. Revenir à la 8.62.0 consiste à republier son `dist/` et, si besoin, à réutiliser l'ancien paquet serveur (avec le même défaut) en attendant un nouveau correctif.
