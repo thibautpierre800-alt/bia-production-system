@@ -341,3 +341,7 @@ Ordre de bascule : installer le service de synchronisation, publier la 8.60.0, p
 ## Retour à 8.60.0
 
 Rien de particulier. Un appareil neuf démarre vide. Un appareil qui porte déjà la démonstration se vide depuis Compte › Contenu de l'application, qui garde une copie avant remplacement.
+
+## Retour à 8.61.0
+
+La branche `backup/before-8.62.0-2026-12-07` conserve le commit qui précède. La 8.62.0 ne change aucune donnée ni aucun écran : elle ajoute `deploy/windows/` (installateur IIS en 2 clics) et les numéros de version des fichiers publiés. Revenir à la 8.61.0 consiste à republier son `dist/` ; les appareils gardent leurs données comme pour toute mise à jour sans migration.

@@ -2,6 +2,10 @@
 
 Ce dossier sert au service informatique. L'étape 1 publie l'application telle qu'elle est, en site web statique HTTPS. Elle ne demande ni base de données, ni code serveur, ni compte de service. L'étape 2, avec des données partagées et la connexion par le compte de l'entreprise, est décrite dans [docs/API.md](../docs/API.md).
 
+## Raccourci : installation IIS en 2 clics
+
+Sur un serveur Windows avec IIS, `windows/Installer.cmd` fait tout automatiquement : double-clic, accepter la demande de droits administrateur, et c'est fait — fonctionnalités IIS, copie des fichiers, certificat (auto-signé si Xefi n'en a pas encore fourni un, à remplacer ensuite sans tout refaire via `windows/Changer-certificat.ps1`), site IIS, pare-feu, vérification. Voir `windows/LISEZ-MOI.txt`. C'est le paquet livré à Pierre pour chaque version ; les sections ci-dessous restent la référence pour nginx, Apache, ou une installation IIS manuelle.
+
 ## 1. Construire le dossier à publier
 
 ```bash

@@ -1,0 +1,13 @@
+# Parametres de l'installation AMCO BIA sur ce serveur.
+# Modifier une valeur ici si besoin, enregistrer, puis double-cliquer sur Installer.cmd.
+# Une ligne qui commence par # est ignoree.
+
+HostName=amco-bia.bia.local
+Path=C:\inetpub\amco-bia
+SiteName=AMCO BIA
+
+# CertThumbprint= (laisser cette ligne absente ou vide : si aucun certificat
+# valide n'est trouve pour HostName, un certificat auto-signe est cree
+# automatiquement pour que l'installation ne soit jamais bloquee. Une fois
+# que Xefi fournit le vrai certificat, ne pas modifier cette ligne : utiliser
+# Changer-certificat.ps1 a la place, voir LISEZ-MOI.txt.)

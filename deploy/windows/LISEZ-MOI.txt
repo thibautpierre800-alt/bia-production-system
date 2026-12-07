@@ -1,0 +1,45 @@
+AMCO BIA - installation en 2 clics
+===================================
+
+1. Double-cliquer sur "Installer.cmd".
+2. Cliquer "Oui" quand Windows demande les droits administrateur.
+
+C'est tout. Le script affiche chaque etape (OK en vert, ERREUR en rouge)
+et se termine par l'adresse a ouvrir : https://amco-bia.bia.local/
+
+Si une etape affiche ERREUR, le message dit ce qui manque (le plus souvent :
+les fonctionnalites IIS demandent un redemarrage prealable du serveur, ou le
+port 443 est deja pris par un autre site). Rien avant l'etape en echec n'est
+perdu : corriger le point signale puis relancer Installer.cmd.
+
+Le certificat HTTPS
+--------------------
+- Si aucun certificat valide n'est trouve pour "amco-bia.bia.local", un
+  certificat auto-signe est cree automatiquement pour que l'installation ne
+  soit jamais bloquee en attendant Xefi. Les navigateurs afficheront alors
+  "Non securise" au premier affichage : c'est attendu, pas une panne.
+- Des que Xefi fournit le vrai certificat : l'importer dans le magasin de
+  certificats du serveur (certlm.msc > Personnel > Importer), puis clic droit
+  sur "Changer-certificat.ps1" > "Executer avec PowerShell", et entrer son
+  empreinte quand elle est demandee. Cela ne touche a rien d'autre.
+
+Changer l'adresse ou le dossier avant d'installer
+--------------------------------------------------
+Ouvrir "parametres.txt" avec le Bloc-notes, modifier les valeurs, enregistrer,
+puis double-cliquer sur Installer.cmd.
+
+Mettre a jour une version deja installee
+------------------------------------------
+Decompresser le nouveau paquet, puis relancer Installer.cmd depuis ce nouveau
+dossier : il remplace les fichiers de l'application et garde la configuration
+IIS et le certificat deja en place. Aucune donnee saisie dans l'application
+n'est affectee : elle vit dans le navigateur de chaque appareil, pas sur le
+serveur.
+
+Ce que ce paquet installe
+---------------------------
+Un site web statique HTTPS (IIS) qui sert l'application telle quelle : aucune
+base de donnees, aucun compte de service. Le service de synchronisation entre
+sites (pour que les sept sites partagent leurs saisies) reste une installation
+separee, documentee dans le dossier de depart "AMCO BIA - installation sur le
+serveur, pas a pas" : ce paquet-ci ne fait qu'installer l'application.

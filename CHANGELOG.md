@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.62.0
+
+### L'installation serveur en 2 clics
+
+Le paquet serveur demandait jusqu'ici de lancer un script PowerShell avec plusieurs paramètres (nom du serveur, dossier, empreinte du certificat) — une étape de plus à chaque fois que l'informatique n'avait pas à faire. Le paquet livré à Pierre est maintenant un dossier avec un seul fichier à double-cliquer, `Installer.cmd` : il élève lui-même ses droits (clic 2 : accepter la demande de Windows), puis installe les fonctionnalités IIS, copie l'application, pose un certificat HTTPS, crée le site et la règle de pare-feu, et vérifie que l'adresse répond — sans rien à taper.
+
+Les valeurs (nom de serveur, dossier) sont lues dans un fichier `parametres.txt` à côté du script, modifiable au Bloc-notes si elles changent ; le script garde ses valeurs par défaut sinon. Si aucun certificat valide n'est trouvé pour le nom de serveur, un certificat auto-signé est créé automatiquement pour que l'installation ne soit jamais bloquée en attendant Xefi — avec un avertissement clair à l'écran et dans `LISEZ-MOI.txt` sur le fait que les navigateurs afficheront « non sécurisé » jusqu'au remplacement. Un script séparé, `Changer-certificat.ps1`, pose ensuite le vrai certificat dès qu'il arrive, sans toucher au reste de l'installation. Relancer `Installer.cmd` sur une installation déjà en place la met à jour sans perdre la configuration IIS ni le certificat.
+
+Aucune donnée de l'application n'est concernée : elle reste dans le navigateur de chaque appareil, comme avant. Ce paquet n'installe que l'application elle-même ; le service de synchronisation entre sites reste une étape séparée, documentée à part.
+
 ## 8.61.0
 
 ### La planche TOP 5, et l'application livrée vide
