@@ -145,7 +145,9 @@ Etape "Ouverture du port 443 dans le pare-feu" {
   }
 }
 
-Etape "Verification (https://$HostName/release.json)" {
+Write-Host "-- Verification (https://$HostName/release.json)" -ForegroundColor Cyan
+$script:verifOk = $false
+try {
   Start-Sleep -Seconds 2
   if ($PSVersionTable.PSVersion.Major -ge 6) {
     $reponse = Invoke-WebRequest -Uri "https://$HostName/release.json" -UseBasicParsing -SkipCertificateCheck -TimeoutSec 10
@@ -159,12 +161,38 @@ Etape "Verification (https://$HostName/release.json)" {
     }
   }
   if ($reponse.StatusCode -ne 200) { throw "Reponse HTTP $($reponse.StatusCode) au lieu de 200." }
+  Write-Host "   OK" -ForegroundColor Green
+  $script:verifOk = $true
+} catch {
+  $msg = $_.Exception.Message
+  if ($msg -match "resolu|resolved|No such host") {
+    Write-Host "   NOM NON RESOLU : '$HostName' n'est pas encore connu de ce serveur (DNS)." -ForegroundColor Yellow
+  } else {
+    Write-Host "   AVERTISSEMENT : $msg" -ForegroundColor Yellow
+  }
 }
 
+# Cette derniere verification est informative : elle ne doit jamais annuler ce qui
+# precede (site IIS, copie, certificat, pare-feu sont deja en place a ce stade).
 Write-Host ""
 Write-Host "=============================================="
-Write-Host " Installation terminee : https://$HostName/" -ForegroundColor Green
+if ($script:verifOk) {
+  Write-Host " Installation terminee : https://$HostName/" -ForegroundColor Green
+} else {
+  Write-Host " Installation terminee (verification finale a revoir, voir ci-dessous)" -ForegroundColor Yellow
+}
 Write-Host "=============================================="
+
+if (-not $script:verifOk) {
+  Write-Host ""
+  Write-Host "Le site IIS, la copie de l'application, le certificat et le pare-feu sont en" -ForegroundColor Yellow
+  Write-Host "place : seule la verification finale depuis ce serveur n'a pas abouti. Le plus" -ForegroundColor Yellow
+  Write-Host "souvent, '$HostName' n'est pas encore declare dans le DNS interne (a demander" -ForegroundColor Yellow
+  Write-Host "au service informatique). En attendant, pour tester depuis ce serveur : ajouter" -ForegroundColor Yellow
+  Write-Host "une ligne a C:\Windows\System32\drivers\etc\hosts : <adresse IP de ce serveur>" -ForegroundColor Yellow
+  Write-Host "suivie d'un espace puis '$HostName'. Une fois le DNS (ou cette ligne) en place," -ForegroundColor Yellow
+  Write-Host "ouvrir https://$HostName/ suffit : pas besoin de relancer Installer.cmd." -ForegroundColor Yellow
+}
 
 if ($script:certAutoSigne) {
   Write-Host ""

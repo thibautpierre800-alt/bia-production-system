@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.62.2
+
+### La vérification finale ne bloque plus l'installation
+
+Sur le serveur de Pierre, toutes les étapes de l'installateur 8.62.1 réussissent (droits, fichiers, IIS, copie, certificat auto-signé, site, pare-feu), mais la toute dernière étape — vérifier que le site répond — échouait avec « le nom distant n'a pas pu être résolu » parce que le serveur ne sait pas encore résoudre son propre nom (`amco-bia.bia.local` pas encore déclaré au DNS interne : un sujet réseau, pas un défaut d'installation). Le script traitait cet échec comme fatal et affichait « installation interrompue », ce qui est faux : l'installation a bien eu lieu.
+
+Cette dernière étape est maintenant informative : elle n'arrête plus rien. Si elle échoue, le script l'indique clairement (nom non résolu ou autre message), explique que le site IIS est malgré tout en place, et propose une ligne à ajouter au fichier `hosts` du serveur pour tester en attendant que le DNS soit déclaré. Rien d'autre ne change.
+
 ## 8.62.1
 
 ### Correction de l'installateur
