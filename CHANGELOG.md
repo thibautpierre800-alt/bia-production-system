@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.64.0
+
+### Les machines s'importent aussi d'un coup, comme les ateliers et les zones
+
+L'import en masse ajouté en 8.63.0 couvrait le plan d'actions, les ateliers, les zones, les personnes et les indicateurs — mais pas les machines. Il n'existait alors que deux façons de peupler `data.machines` : les déclarer dans le code commun du groupe (`referentiel.js`, réservé aux données déjà partagées par tous les sites), ou les ajouter une par une depuis l'écran TPM. Pour un site qui a 30 ou 40 machines à déclarer d'un coup, aucune des deux ne convient.
+
+Un nouveau bouton « Importer des machines », à côté de « Importer des ateliers » et « Importer des zones » (Paramètres → Ateliers), ouvre le même import générique que les autres écrans : nom de la machine, site, atelier et zone reconnus par leur nom, criticité (A, B ou C). Les machines importées rejoignent directement l'écran TPM (Observer → TPM) avec leurs étiquettes, leur tournée CIL et leur suivi de pannes — pas l'écran Paramètres, qui ne montre que les ateliers et les zones ; un rappel a été ajouté à cet écran pour éviter la confusion.
+
+Même principe que les imports précédents : tout se passe dans le navigateur, rien n'est envoyé ailleurs qu'à l'application elle-même, et aucune donnée d'exemple ou de site réel n'a été ajoutée au code.
+
 ## 8.63.0
 
 ### Importer d'un coup plutôt que saisir ligne par ligne

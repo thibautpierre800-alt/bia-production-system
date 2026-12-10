@@ -80,6 +80,7 @@ function pmParseDate(s) {
 function pmFieldOptions(type, row) {
   if (type === "site") return SITES.map((s) => [s.id, s.name]);
   if (type === "workshop") return data.workshops.filter((w) => w.site_id === row.site_id && !w.archived_at).map((w) => [w.id, w.name]);
+  if (type === "zone") return data.zones.filter((z) => z.site_id === row.site_id && (!row.workshop_id || z.workshop_id === row.workshop_id) && !z.archived_at).map((z) => [z.id, z.name]);
   if (type === "roles") return Object.entries(ROLES).map(([id, r]) => [id, r.label]);
   if (type.includes("|")) return type.split("|").map((p) => (p.includes(":") ? [p.slice(0, p.indexOf(":")), p.slice(p.indexOf(":") + 1)] : [p, p]));
   return null;
@@ -172,7 +173,7 @@ function pmSites() {
 }
 function pmWorkshops() {
   const ws = osActive(data.workshops), zs = osActive(data.zones);
-  return `<div class="pm-head">${listSearch("Rechercher un atelier ou une zone")}${pmImportBtn("workshops", "Importer des ateliers")}${pmImportBtn("zones", "Importer des zones")}</div>${OPERATIONAL_SITES.map((s) => {
+  return `<div class="pm-head">${listSearch("Rechercher un atelier ou une zone")}${pmImportBtn("workshops", "Importer des ateliers")}${pmImportBtn("zones", "Importer des zones")}${pmImportBtn("machines", "Importer des machines")}</div><p class="hint">Les machines importées ici se retrouvent dans Observer → TPM (étiquettes, tournées CIL, pannes), pas sur cet écran qui ne montre que les ateliers et les zones.</p>${OPERATIONAL_SITES.map((s) => {
     const mine = ws.filter((w) => w.site_id === s.id);
     return `<section class="pm-group" data-search-row><div class="pm-group-head"><h3>${esc(s.name)}</h3>${pmNew("workshops", "+ Atelier", { site_id: s.id })}</div>${mine.length ? `<ul class="pm-rows">${mine.map((w) => {
       const zones = zs.filter((z) => z.workshop_id === w.id);
