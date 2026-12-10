@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.64.1
+
+### L'import exigeait une colonne facultative, même vide
+
+Signalé par Pierre : en important `1-ateliers-a-importer.csv` (colonnes `name;site_id;owner`), l'écran refusait avec « Colonne(s) manquante(s) : owner », alors que la colonne existait et que le responsable n'est justement pas obligatoire pour un atelier. La vérification des colonnes manquantes regardait tous les champs du schéma, y compris les facultatifs — un fichier qui n'avait tout simplement pas cette colonne (par exemple après un allègement dans un tableur) se faisait rejeter en bloc, pour un champ que l'import laisse déjà vide sans problème quand la colonne est présente mais vide.
+
+Seuls les champs marqués obligatoires bloquent désormais l'import s'ils manquent ; une colonne facultative absente du fichier est traitée comme vide pour chaque ligne, exactement comme si elle était présente mais non remplie. Ça concerne les quatre écrans d'import (ateliers, zones, personnes, indicateurs) et le nouvel import de machines.
+
 ## 8.64.0
 
 ### Les machines s'importent aussi d'un coup, comme les ateliers et les zones

@@ -130,7 +130,7 @@ function pmImportForm(key) {
     const head = lines[0].split(sep).map((h) => mdFold(h).trim());
     const ixByField = {};
     schema.fields.forEach((f) => { ixByField[f[0]] = head.findIndex((h) => h === mdFold(f[0])); });
-    const missing = schema.fields.filter((f) => ixByField[f[0]] < 0).map((f) => f[0]);
+    const missing = schema.fields.filter((f) => f[3] && ixByField[f[0]] < 0).map((f) => f[0]);
     if (missing.length) return toast(`Colonne(s) manquante(s) : ${missing.join(", ")}.`);
     const rowsRaw = lines.slice(1).map((l) => l.split(sep));
     const issues = [];
