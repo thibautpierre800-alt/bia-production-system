@@ -32,11 +32,13 @@ const OS_COLLECTIONS = {
   auditTemplates: ["Questionnaires", "settings"],
   connectors: ["Connecteurs", "connectors"],
   comments: ["Commentaires", "activity"],
+  machines: ["Machines", "terrain"],
 };
 const OS_PREFIX = {
   sites: "SITE",
   workshops: "ATL",
   zones: "ZONE",
+  machines: "MAC",
   users: "USR",
   kpis: "KPI",
   measures: "MES",

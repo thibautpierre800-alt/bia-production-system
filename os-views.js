@@ -160,6 +160,16 @@ const OS_FORMS = {
       ["owner", "Responsable", "text"],
     ],
   },
+  machines: {
+    title: "Machine",
+    fields: [
+      ["name", "Machine", "text", true],
+      ["site_id", "Site", "site", true],
+      ["workshop_id", "Atelier", "workshop", true],
+      ["zone_id", "Zone", "zone"],
+      ["criticality", "Criticité", "A:A · critique|B:B · importante|C:C · secondaire", true],
+    ],
+  },
   users: {
     title: "Utilisateur / responsable",
     fields: [
