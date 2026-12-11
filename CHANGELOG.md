@@ -1,5 +1,15 @@
 # Changelog
 
+## 8.65.0
+
+### Un code pour les profils Responsable Lean et Directeur de site
+
+Le sélecteur de profil (Périmètre → Profil démo) laissait n'importe qui, avec le même lien, passer en un clic sur n'importe quel profil — y compris Responsable Lean, qui a accès à Paramètres et aux imports. Il n'y a toujours pas de vrai compte ni de mot de passe dans cette appli (pas de serveur), donc ça reste une protection raisonnable, pas un verrou de sécurité : le code est écrit dans le code source, public sur le dépôt GitHub, donc visible par quiconque irait le chercher dans les fichiers de l'appli.
+
+Passer sur **Responsable Lean** ou **Directeur de site** demande maintenant un code à quatre chiffres. Une fois entré correctement sur un appareil, ce profil ne redemande plus le code sur cet appareil ; DG, Chef d'équipe et Opérateur restent libres, sans code.
+
+C'est un code par profil, pas par personne : Loïs et Lionel partageraient le même code s'ils utilisaient tous les deux le profil Directeur. Un code individuel par personne demanderait de gérer une vraie identification (qui est connecté, pas seulement quel profil est actif), ce que l'appli ne fait pas aujourd'hui.
+
 ## 8.64.1
 
 ### L'import exigeait une colonne facultative, même vide

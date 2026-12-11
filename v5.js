@@ -22,8 +22,8 @@ const SITES=[
 const OPERATIONAL_SITES=SITES.filter(s=>s.kind==="site");
 const ROLES={
   dg:{label:"DG",scope:"group",readonly:true,nav:["home","pilotage","roadmap","actions","practices","training","account"]},
-  lean:{label:"Responsable Lean",scope:"group",nav:["home","pilotage","roadmap","sqcdp","actions","terrain","audits","resolution","projects","practices","documents","tools","training","account","settings"]},
-  director:{label:"Directeur de site",scope:"site",nav:["home","pilotage","roadmap","sqcdp","actions","terrain","audits","resolution","projects","documents","tools","training","account"]},
+  lean:{label:"Responsable Lean",scope:"group",pin:"2602",nav:["home","pilotage","roadmap","sqcdp","actions","terrain","audits","resolution","projects","practices","documents","tools","training","account","settings"]},
+  director:{label:"Directeur de site",scope:"site",pin:"1947",nav:["home","pilotage","roadmap","sqcdp","actions","terrain","audits","resolution","projects","documents","tools","training","account"]},
   teamlead:{label:"Chef d’équipe",scope:"workshop",nav:["home","sqcdp","actions","terrain","audits","documents","training","account"]},
   operator:{label:"Opérateur",scope:"workshop",nav:["home","sqcdp","actions","terrain","documents","training","account"]}
 };

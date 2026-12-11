@@ -1,7 +1,7 @@
 "use strict";
 
 // Shared interaction rules. All records remain local; roles are UI profiles, not authentication.
-const APP_VERSION="8.64.1";
+const APP_VERSION="8.65.0";
 let modalSaver = null, modalDirty = false, modalOpener = null, modalTimer = null;
 let lastStored = localStorage.getItem(STORAGE_KEY);
 let storageConflict = false;
@@ -235,7 +235,23 @@ function initExperience() {
   if(entryView==="terrain"&&role().nav.includes("terrain"))state.view="terrain";
   try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const parsed=JSON.parse(raw);validateImport(parsed);}}catch{storageConflict=true;window.biaUnreadable=true;}
   $("siteSelect").onchange=e=>{if(!requestCloseModal())return;state.site=e.target.value;state.receipt=null;localStorage.setItem("biaSite",state.site);render();};
-  $("roleSelect").onchange=e=>{if(!requestCloseModal())return;state.role=normalizeRoleId(e.target.value);state.interfaceMode=preferredInterfaceMode(state.role);state.dailyLevel=defaultDailyLevel(state.role);state.receipt=null;localStorage.setItem("biaRole",state.role);if(!canGroup()&&state.site==="group")state.site="marzin";if(!role().nav.includes(state.view)||!visibleNav().some(item=>item.id===state.view))state.view="home";render();};
+  $("roleSelect").onchange=e=>{
+    if(!requestCloseModal())return;
+    const prevRoleId=state.role,nextId=normalizeRoleId(e.target.value),nextRole=ROLES[nextId];
+    const applyRole=()=>{state.role=nextId;state.interfaceMode=preferredInterfaceMode(state.role);state.dailyLevel=defaultDailyLevel(state.role);state.receipt=null;localStorage.setItem("biaRole",state.role);if(!canGroup()&&state.site==="group")state.site="marzin";if(!role().nav.includes(state.view)||!visibleNav().some(item=>item.id===state.view))state.view="home";render();};
+    if(nextRole.pin&&localStorage.getItem("biaRolePin:"+nextId)!==nextRole.pin){
+      e.target.value=prevRoleId;
+      modal("Code requis",`<p>Le profil « ${esc(nextRole.label)} » demande un code à quatre chiffres.</p><form id="pinForm"><input type="password" id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Code" required><div class="form-actions"><button class="btn">Valider</button><button type="button" class="btn secondary" data-close-modal>Annuler</button></div></form>`);
+      $("pinForm").querySelectorAll("input,button").forEach(el=>el.disabled=false);
+      $("pinForm").onsubmit=ev=>{
+        ev.preventDefault();
+        if($("pinInput").value===nextRole.pin){localStorage.setItem("biaRolePin:"+nextId,nextRole.pin);closeModal();applyRole();}
+        else toast("Code incorrect.");
+      };
+      return;
+    }
+    applyRole();
+  };
   $("menuButton").onclick=()=>{const open=$("sidebar").classList.toggle("open");$("menuButton").setAttribute("aria-expanded",String(open));};
   $("modal").onclick=e=>{if(e.target===$("modal"))requestCloseModal();};
   document.addEventListener("keydown",e=>{
