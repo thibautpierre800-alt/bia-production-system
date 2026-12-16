@@ -1,7 +1,8 @@
 "use strict";
 /* BIA Lean OS 8.50 — Le pilotage parle la langue du panneau.
-   1. Les indicateurs du panneau TOP 5 remplacent les cinq indicateurs du pilotage (le TRS reste dans Observer › TRS) :
-      jours sans accident, NC, SAV, erreurs internes, CA, commandes livrées à temps, commandes en retard, absentéisme.
+   1. Les indicateurs du panneau TOP 5 remplacent les cinq indicateurs du pilotage (le TRS des trois machines
+      phares reste informatif sur le panneau ; le suivi TRS du site reste dans Observer › TRS) :
+      jours sans accident, SAV, erreurs internes, CA (cumul du mois), commandes livrées à temps, commandes en retard, absentéisme.
       Un site : cinq cartes S Q C D P. Le Groupe : une ligne par site (Analyser et Décider).
    2. Cibles : celles du Groupe par défaut (Paramètres › Indicateurs), modifiables usine par usine
       (Paramètres › Cibles par usine). Le CA n’a pas de cible Groupe : chaque site a son objectif, vide au départ.
@@ -12,10 +13,9 @@
 
 const PP_KPIS = [
   { row: "jsa", code: "pn_jsa", name: "Jours sans accident", short: "Sans accident", axis: "S", unit: "jours", direction: "high", target: 7, green: 7, orange: 7, definition: "Jours écoulés depuis le dernier accident avec ou sans arrêt, relevés au panneau. Vert : aucun accident dans la semaine (7 jours ou plus).", formula: "compteur du panneau" },
-  { row: "ncpole", code: "pn_nc", name: "Non-conformités de la semaine", short: "NC", axis: "Q", unit: "nombre", direction: "low", target: 8, green: 8, orange: 10, definition: "Non-conformités enregistrées dans la semaine, tous pôles confondus.", formula: "pôle 1 + pôle 2 + pôle 3" },
-  { row: "sav", code: "pn_sav", name: "Retours SAV", short: "SAV", axis: "Q", unit: "nombre", direction: "low", target: 3, green: 3, orange: 4, definition: "Retours SAV ouverts dans la semaine. Le montant en euros reste noté sur le panneau.", formula: "comptage" },
+  { row: "sav", code: "pn_sav", name: "Retours SAV", short: "SAV", axis: "Q", unit: "nombre", direction: "low", target: 3, green: 3, orange: 4, definition: "Retours SAV de la semaine, tous services confondus (débit, assemblage, entaillage, montage, bureau, expédition).", formula: "débit + assemblage + entaillage + montage + bureau + expédition" },
   { row: "erreurs", code: "pn_err", name: "Erreurs internes", short: "Erreurs", axis: "Q", unit: "nombre", direction: "low", target: 6, green: 6, orange: 8, definition: "Erreurs détectées avant expédition (préparation, débit, étiquetage…), dans la semaine.", formula: "comptage" },
-  { row: "ca", code: "pn_ca", name: "CA réalisé", short: "CA", axis: "C", unit: "k€", direction: "high", target: null, green: null, orange: null, definition: "Chiffre d’affaires facturé dans la semaine, comparé à l’objectif propre au site. Vert dès l’objectif, orange dès 90 %.", formula: "CA facturé de la semaine" },
+  { row: "ca", code: "pn_ca", name: "CA réalisé", short: "CA", axis: "C", unit: "k€", direction: "high", target: null, green: null, orange: null, definition: "Chiffre d’affaires facturé, cumulé depuis le début du mois, comparé à l’objectif propre au site. Vert dès l’objectif, orange dès 90 %.", formula: "CA cumulé depuis le 1er du mois" },
   { row: "otd", code: "pn_otd", name: "Commandes livrées à temps", short: "À temps", axis: "D", unit: "%", direction: "high", target: 95, green: 95, orange: 90, definition: "Commandes livrées à la date promise / commandes dues dans la semaine × 100.", formula: "livrées à temps / dues × 100" },
   { row: "retard", code: "pn_retard", name: "Commandes en retard", short: "En retard", axis: "D", unit: "nombre", direction: "low", target: 5, green: 5, orange: 8, definition: "Commandes dont la date promise est dépassée, le jour du TOP 5.", formula: "comptage" },
   { row: "abs", code: "pn_abs", name: "Taux d’absentéisme", short: "Absentéisme", axis: "P", unit: "%", direction: "low", target: 4, green: 4, orange: 5, definition: "Heures d’absence / heures prévues × 100, sur la semaine.", formula: "heures d’absence / heures prévues × 100" },
@@ -92,8 +92,7 @@ function ppExtra(k, b, w) {
   if (!b || !w) return "";
   const v = w.values || {}, row = (id) => (b.rows || []).find((r) => r.id === id);
   if (k.code === "pn_jsa" && pnNum(v.record) !== null) return `record ${osNum(pnNum(v.record))} j`;
-  if (k.code === "pn_nc" && Array.isArray(v.ncpole)) return (row("ncpole")?.poles || []).map((p, i) => `${p.replace("Pôle ", "P")} ${pnFmt(v.ncpole[i])}`).join(" · ");
-  if (k.code === "pn_sav" && Array.isArray(v.sav) && pnNum(v.sav[1]) !== null) return pnFmt(v.sav[1], "€");
+  if (k.code === "pn_sav" && Array.isArray(v.sav)) { const poles = row("sav")?.poles || []; return poles.map((p, i) => `${p} ${pnFmt(v.sav[i])}`).join(" · "); }
   return "";
 }
 function ppTiles(s, kpis, period) {

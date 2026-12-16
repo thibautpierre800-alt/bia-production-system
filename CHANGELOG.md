@@ -1,5 +1,20 @@
 # Changelog
 
+## 8.66.0
+
+### Le panneau TOP 5 de Marzin suit le panneau imprimé (V11)
+
+Le panneau papier a changé depuis la dernière mise à jour de l'appli (nouvelle version imprimée en 150×120 cm) : SAV détaillé par service plutôt qu'en deux pôles, trois machines phares suivies en TRS, chiffre d'affaires comparé au même mois de l'année dernière, un tableau de production prévisionnelle sur 3 semaines, une photo NC. Ce sont maintenant exactement les mêmes champs, dans le même ordre, dans Voir › TOP 5 :
+
+- **Qualité** : SAV par service (Débit, Assemblage, Entaillage, Montage, Bureau, Expédition) au lieu de « NC par pôle » et « SAV (nombre vs €) ».
+- **Coût** : TRS Top 1 / Top 2 / Top 3 (informatif — le TRS du site reste suivi dans Observer › TRS), CA réalisé (cumul du mois) et CA du même mois l'an dernier, au lieu d'un CA hebdomadaire et de trois champs de texte libre.
+- **Production** : un nouveau tableau (Huisseries, Châssis, Portes, Châssis non vitrés, Paris porte) pour les trois semaines à venir, exactement comme sur le panneau.
+- **Photo NC** : un vrai bouton pour joindre une photo au report, là où le champ existait dans les données mais sans moyen de l'alimenter.
+
+Le panneau de Marzin déjà en place a été mis à jour automatiquement dès ce chargement ; les semaines déjà reportées restent telles quelles, seules les nouvelles cases (vides) apparaissent pour la suite. S'il n'existait pas encore (site réel, sans scénario de démonstration), il est maintenant créé, vide, prêt à être rempli à la main — en attendant que SEQUOIA l'alimente directement.
+
+L'indicateur de pilotage « Non-conformités de la semaine » n'a plus de nouvelle valeur à partir du panneau (il n'a plus de ligne dédiée sur le papier, remplacé par le SAV détaillé) ; il reste visible avec son historique, mais peut être archivé depuis Paramètres › Indicateurs si vous ne vous en servez plus par ailleurs.
+
 ## 8.65.0
 
 ### Un code pour les profils Responsable Lean et Directeur de site

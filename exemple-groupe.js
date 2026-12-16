@@ -101,8 +101,9 @@ function exSiteInto(base, siteId, X) {
   weeks.forEach((w, k) => {
     if (X.start && k < 6 - X.start) return;
     const v = {
-      jsa: X.jsa[k], record: X.record, ncpole: [Math.round(2 + rnd() * 4), Math.round(1 + rnd() * 3), Math.round(rnd() * 2)], sav: [Math.round(1 + rnd() * 4), Math.round(400 + rnd() * 2200)], erreurs: Math.round(4 + rnd() * 6),
-      top1: X.losses[0], top2: X.losses[(k + 1) % 3 === 0 ? 2 : 1], top3: X.losses[(k + 1) % 3 === 0 ? 1 : 2], ca: Math.round(X.ca * (0.93 + rnd() * 0.12)),
+      jsa: X.jsa[k], record: X.record, sav: [0, 0, 0, 0, 0, 0].map(() => Math.round(rnd() * 2)), erreurs: Math.round(4 + rnd() * 6),
+      trs1: Math.round(70 + rnd() * 15), trs2: Math.round(65 + rnd() * 15), trs3: Math.round(60 + rnd() * 15),
+      ca: Math.round(X.ca * (0.93 + rnd() * 0.12)), ca2025: Math.round(X.ca * (0.85 + rnd() * 0.1)),
       otd: Math.round(lerp(X.otd - 4, X.otd, k) + (k === 2 ? -3 : 0)), retard: Math.round(lerp(14, 6, k) + rnd() * 3), abs: +(lerp(X.abs + 0.8, X.abs, k) + (k === 2 ? 0.6 : 0)).toFixed(1),
     };
     const msgs = [0, 1, 2].map((i) => EX_MESSAGES[(k * 3 + i + C.charCodeAt(2)) % EX_MESSAGES.length]);
