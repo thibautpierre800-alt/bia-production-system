@@ -9,6 +9,7 @@ const PN_STATUS = [
   { key: "resolu", label: "Résolu", action: "Clôturée" },
   { key: "bloque", label: "Bloqué", action: "Standby" },
 ];
+let pnBoardPhoto = null; // la photo NC du panneau en cours de report, tenue par photoPicker entre pnBind et pnSave.
 const PN_AXIS = {
   S: { label: "Sécurité", bg: "#f6d9d6" },
   Q: { label: "Qualité", bg: "#d9e6f6" },
@@ -16,21 +17,32 @@ const PN_AXIS = {
   D: { label: "Délai", bg: "#d8eed3" },
   P: { label: "Personnel", bg: "#e4dcf3" },
 };
-// Le panneau de Marzin, ligne pour ligne. kind : num (chiffre), text (écrit), poles (trois pôles), pair (nombre et euros).
+// Le panneau de Marzin, ligne pour ligne (V11 imprimé) : num (chiffre), text (écrit), poles (plusieurs valeurs nommées).
 const PN_ROWS_MARZIN = [
   { id: "jsa", axis: "S", label: "Jours sans accident", kind: "num", better: "up" },
   { id: "record", axis: "S", label: "Record", kind: "num", better: "up" },
-  { id: "ncpole", axis: "Q", label: "NC par pôle", kind: "poles", better: "down", poles: ["Pôle 1", "Pôle 2", "Pôle 3"] },
-  { id: "sav", axis: "Q", label: "SAV (nombre vs €)", kind: "pair", better: "down", units: ["", "€"] },
+  { id: "sav", axis: "Q", label: "SAV", kind: "poles", better: "down", poles: ["Débit", "Assemblage", "Entaillage", "Montage", "Bureau", "Expédition"] },
   { id: "erreurs", axis: "Q", label: "Erreurs internes", kind: "num", better: "down" },
-  { id: "top1", axis: "C", label: "Top 1", kind: "text" },
-  { id: "top2", axis: "C", label: "Top 2", kind: "text" },
-  { id: "top3", axis: "C", label: "Top 3", kind: "text" },
-  { id: "ca", axis: "C", label: "CA réalisé", kind: "num", unit: "k€", better: "up" },
+  { id: "trs1", axis: "C", label: "TRS Top 1", kind: "num", unit: "%", better: "up" },
+  { id: "trs2", axis: "C", label: "TRS Top 2", kind: "num", unit: "%", better: "up" },
+  { id: "trs3", axis: "C", label: "TRS Top 3", kind: "num", unit: "%", better: "up" },
+  { id: "ca", axis: "C", label: "CA réalisé (cumul du mois)", kind: "num", unit: "k€", better: "up" },
+  { id: "ca2025", axis: "C", label: "CA même mois 2025", kind: "num", unit: "k€", better: "up" },
   { id: "otd", axis: "D", label: "Commandes livrées à temps", kind: "num", unit: "%", better: "up", kpi: "service" },
   { id: "retard", axis: "D", label: "Commandes en retard", kind: "num", better: "down" },
   { id: "abs", axis: "P", label: "Taux d’absentéisme", kind: "num", unit: "%", better: "down", kpi: "staffing", toKpi: "complement" },
 ];
+// Le panneau de production (prévisionnel, 3 semaines glissantes) : colonnes dans l'ordre du panneau imprimé.
+const PN_PROD_GROUPS = [
+  { label: "Huisseries", cols: ["huiss_f", "huiss_nf"] },
+  { label: "Châssis", cols: ["chassis_f", "chassis_nf"] },
+  { label: "Portes", cols: ["portes_f", "portes_nf"] },
+  { label: "Châssis non vitrés", cols: ["chassis_nv"] },
+  { label: "Paris porte", cols: ["paris_montants", "paris_traverses"] },
+];
+const PN_PROD_SUBLABEL = { huiss_f: "F", huiss_nf: "NF", chassis_f: "F", chassis_nf: "NF", portes_f: "F", portes_nf: "NF", chassis_nv: "", paris_montants: "Montants", paris_traverses: "Traverses" };
+const PN_PROD_COLS = PN_PROD_GROUPS.flatMap((g) => g.cols);
+const PN_PROD_ROWS = [["s0", "Prévu S en cours"], ["s1", "Prévu S+1"], ["s2", "Prévu S+2"]];
 
 /* ---------- Dates : la semaine du panneau ---------- */
 
@@ -79,6 +91,20 @@ function pnValueHtml(r, v) {
   return pnNum(v) === null ? '<span class="pn-blank">—</span>' : `<b>${pnFmt(v, r.unit)}</b>`;
 }
 
+/* ---------- Production (prévisionnel 3 semaines) : le même tableau que sur le panneau ---------- */
+
+function pnProdHead() {
+  return `<thead><tr><th rowspan="2"></th>${PN_PROD_GROUPS.map((g) => `<th colspan="${g.cols.length}">${esc(g.label)}</th>`).join("")}</tr><tr>${PN_PROD_COLS.map((c) => `<th>${esc(PN_PROD_SUBLABEL[c] || "")}</th>`).join("")}</tr></thead>`;
+}
+function pnProdTable(production) {
+  const p = production || {};
+  return `<div class="pn-scroll"><table class="pn-sqcdp pn-prod">${pnProdHead()}<tbody>${PN_PROD_ROWS.map(([id, label]) => `<tr><th>${esc(label)}</th>${PN_PROD_COLS.map((c) => `<td class="pn-val">${pnNum(p[id]?.[c]) === null ? '<span class="pn-blank">—</span>' : esc(String(p[id][c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function pnProdForm(production) {
+  const p = production || {};
+  return `<div class="pn-scroll"><table class="pn-sqcdp pn-prod pn-in">${pnProdHead()}<tbody>${PN_PROD_ROWS.map(([id, label]) => `<tr><th>${esc(label)}</th>${PN_PROD_COLS.map((c) => `<td><input type="number" inputmode="decimal" min="0" step="1" name="pn-prod-${id}-${c}" value="${esc(p[id]?.[c] ?? "")}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
 /* ---------- Le panneau à l'écran : la copie fidèle du panneau d'atelier ---------- */
 
 function pnHow() {
@@ -111,7 +137,8 @@ function pnBoardHtml(b, monday) {
         <h4>Plan d’action (A3)</h4><div class="pn-a3">${wk?.a3 ? esc(wk.a3) : '<span class="hint">Aucun A3 en cours noté sur le panneau.</span>'}</div>
       </section>
     </div>
-    ${wk?.photo ? `<figure class="pn-photo">${phImg(wk.photo, "pn-photo-img", "Photo du panneau")}<figcaption>Photo du panneau prise après la réunion</figcaption></figure>` : ""}
+    <section class="pn-prod-sec"><h4>Production <small>en nombre d’unités</small></h4>${pnProdTable(wk?.production)}</section>
+    ${wk?.photo ? `<figure class="pn-photo">${phImg(wk.photo, "pn-photo-img", "Photo NC")}<figcaption>Photo NC prise après la réunion</figcaption></figure>` : ""}
     <p class="pn-foot">Objectif : comprendre – décider – suivre</p>
     ${pnCanReport(b) ? `<div class="pn-actions"><button type="button" class="btn" data-pn-report="${esc(b.id)}" data-pn-for="${esc(monday)}">${wk ? "Corriger le report" : "Reporter le panneau"}</button><span class="hint">${wk ? "" : "Après la réunion, recopier le panneau : environ 5 minutes."}</span></div>` : ""}
   </div>`;
@@ -147,6 +174,8 @@ function pnFormHtml(b, monday) {
         <label class="pn-by">Reporté par<input type="text" name="pn-by" value="${esc(wk?.by || pnLastBy(b))}" maxlength="40" required></label>
       </section>
     </div>
+    <section class="pn-prod-sec"><h4>Production <small>en nombre d’unités</small></h4>${pnProdForm(wk?.production)}</section>
+    <section class="pn-photo-sec"><h4>Photo NC</h4><label class="field">Photo facultative<input type="file" id="pnPhoto" accept="image/jpeg,image/png,image/webp"></label><div id="pnPhotoPreview">${phImg(wk?.photo, "pn-photo-img", "Photo NC")}</div></section>
     <div class="pn-actions"><button type="submit" class="btn">Enregistrer le panneau</button><button type="button" class="btn secondary" data-pn-cancel>Annuler</button></div>
   </form>`;
 }
@@ -178,6 +207,13 @@ function pnSave(form) {
     else if (pnNum(val(`pn-${r.id}`)) !== null) values[r.id] = pnNum(val(`pn-${r.id}`));
   }
   const messages = [0, 1, 2].slice(0, b.messages || 3).map((i) => val(`pn-m${i}`));
+  const production = {};
+  for (const [id] of PN_PROD_ROWS) {
+    const row = {};
+    for (const c of PN_PROD_COLS) { const n = pnNum(val(`pn-prod-${id}-${c}`)); if (n !== null) row[c] = n; }
+    if (Object.keys(row).length) production[id] = row;
+  }
+  const photo = pnBoardPhoto ? pnBoardPhoto.value : "";
   const subs = [];
   for (let i = 0; f[`pn-s${i}-st`]; i++) subs.push({ id: val(`pn-s${i}-id`), title: val(`pn-s${i}-title`), owner: val(`pn-s${i}-owner`), due: val(`pn-s${i}-due`), pilot: val(`pn-s${i}-pilot`), st: val(`pn-s${i}-st`) });
   const at = now();
@@ -185,7 +221,7 @@ function pnSave(form) {
   const ok = commitData(() => {
     data.boardWeeks ||= [];
     const prev = pnPrev(b, monday), old = data.boardWeeks.find((w) => w.board_id === b.id && w.week === monday);
-    const wk = { id: old?.id || uid("PNW"), board_id: b.id, site_id: b.site_id, workshop_id: b.workshop_id || null, week: monday, values, messages, a3: val("pn-a3"), by, at };
+    const wk = { id: old?.id || uid("PNW"), board_id: b.id, site_id: b.site_id, workshop_id: b.workshop_id || null, week: monday, values, messages, production, photo: photo || old?.photo || "", a3: val("pn-a3"), by, at };
     if (old) Object.assign(old, wk); else data.boardWeeks.push(wk);
     pnMeasuresFor(data, b, monday, values);
     for (const s of subs) {
@@ -302,20 +338,21 @@ const PN_PEOPLE = {
 function pnDemoInto(base) {
   if (!base || (base.boards || []).some((b) => b.id === "PN-MARZIN")) return base;
   const P = PN_PEOPLE;
-  const board = { id: "PN-MARZIN", site_id: "marzin", workshop_id: null, name: "TOP 5 Marzin", slot: "Mardi 10 h", weekday: 1, messages: 3, rows: PN_ROWS_MARZIN.map((r) => ({ ...r })), created_at: now() };
+  const board = { id: "PN-MARZIN", site_id: "marzin", workshop_id: null, name: "TOP 5 Marzin", slot: "Jeudi 10 h", weekday: 3, messages: 3, rows: PN_ROWS_MARZIN.map((r) => ({ ...r })), created_at: now() };
   base.boards = [...(base.boards || []), board];
   const cur = pnCurrentWeek(board), weeks = [5, 4, 3, 2, 1, 0].map((k) => pnDate(cur, -7 * k));
   // Six semaines de panneau. La réparation de l’aspiration tombe entre la 4e et la 5e semaine.
   const S = {
     jsa: [12, 19, 26, 33, 40, 47], record: [212, 212, 212, 212, 212, 212],
-    ncpole: [[6, 4, 2], [7, 3, 2], [5, 4, 2], [4, 3, 2], [5, 2, 1], [5, 3, 2]],
-    sav: [[3, 1200], [4, 2100], [5, 2600], [2, 800], [3, 1400], [4, 1850]],
-    erreurs: [9, 8, 10, 7, 7, 6], ca: [388, 402, 371, 415, 398, 412],
+    sav: [[1, 0, 1, 0, 1, 0], [1, 1, 1, 0, 0, 1], [2, 1, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0], [1, 0, 1, 0, 1, 0], [1, 1, 0, 1, 0, 1]],
+    erreurs: [9, 8, 10, 7, 7, 6],
+    trs1: [78, 80, 76, 82, 84, 85], trs2: [71, 73, 70, 75, 77, 78], trs3: [64, 66, 62, 68, 70, 71],
+    ca: [388, 402, 371, 415, 398, 412], ca2025: [350, 360, 345, 380, 370, 375],
     otd: [86, 88, 84, 89, 90, 91], retard: [12, 10, 14, 9, 8, 7], abs: [5.1, 4.8, 5.6, 4.5, 4.4, 4.2],
-    top1: ["Aspiration déligneuse : 2 h 50", "Aspiration déligneuse : 3 h 10", "Aspiration déligneuse : 3 h 20", "Aspiration déligneuse : 3 h 05", "Attente matière : 1 h 40", "Réglages machine MIC : 1 h 30"],
-    top2: ["Masterwood : ventouse, 2 h 30", "Masterwood : ventouse, 1 h 45", "Réglages machine MIC : 1 h 50", "Réglages machine MIC : 1 h 40", "Réglages machine MIC : 1 h 35", "Attente matière : 1 h 20"],
-    top3: ["Réglages machine MIC : 1 h 30", "Réglages machine MIC : 1 h 40", "Attente matière : 1 h 20", "Attente matière : 1 h 30", "Aspiration déligneuse : 45 min", "Aspiration déligneuse : 25 min"],
   };
+  const PROD = [
+    { s0: { huiss_f: 42, huiss_nf: 18, chassis_f: 30, chassis_nf: 12, portes_f: 20, portes_nf: 6, chassis_nv: 8, paris_montants: 60, paris_traverses: 60 }, s1: { huiss_f: 40, huiss_nf: 16, chassis_f: 28, chassis_nf: 10, portes_f: 18, portes_nf: 6, chassis_nv: 6, paris_montants: 55, paris_traverses: 55 }, s2: { huiss_f: 38, huiss_nf: 14, chassis_f: 26, chassis_nf: 10, portes_f: 18, portes_nf: 5, chassis_nv: 6, paris_montants: 50, paris_traverses: 50 } },
+  ];
   const M = [
     ["Rangement fin de poste : 10 minutes avant 17 h", "Gants de manutention obligatoires au débit", "Qualité : identifier chaque palette en sortie de ligne"],
     ["Ventouses Masterwood : prévenir la maintenance au moindre jeu", "Ne rien stocker devant les extincteurs", "Qualité : fiche verte sur tout produit bloqué"],
@@ -330,7 +367,7 @@ function pnDemoInto(base) {
     const values = {};
     for (const r of board.rows) values[r.id] = Array.isArray(S[r.id][k]) ? [...S[r.id][k]] : S[r.id][k];
     const at = new Date(`${pnMeetingDay(board, w)}T10:${String(36 + k).padStart(2, "0")}:00`).toISOString();
-    return { id: `PNW-${w}`, board_id: board.id, site_id: "marzin", workshop_id: null, week: w, values, messages: M[k], a3: A3[k], by: by[k], at };
+    return { id: `PNW-${w}`, board_id: board.id, site_id: "marzin", workshop_id: null, week: w, values, messages: M[k], production: k === 5 ? PROD[0] : undefined, a3: A3[k], by: by[k], at };
   }));
   // Le plan d’action du panneau, repris tel quel.
   const subj = (id, title, owner, due, st, desc, ago) => ({ id, site_id: "marzin", workshop_id: null, title, owner, pilot: "", priority: st === "bloque" ? "Haute" : "Normale", due_date: due, status: PN_STATUS.find((s) => s.key === st).action, board_status: st, origin_type: "TOP 5", board_id: board.id, description: desc, effectiveness: null, progress: { qualifier: 0, cours: 50, resolu: 100, bloque: 25 }[st], contributors: [], created_at: new Date(Date.now() - ago * 864e5).toISOString(), ...(st === "resolu" ? { board_closed_week: cur, closed_at: new Date(Date.now() - 864e5).toISOString() } : {}) });
@@ -359,6 +396,27 @@ function pnMeasuresFor(base, b, week, values) {
     base.measures.push({ id: uid("MES"), site_id: b.site_id, kpi_id: k.id, code: k.code, axis: k.axis, unit: k.unit, period: day, value: +(r.toKpi === "complement" ? 100 - v : v).toFixed(1), target: k.target, definition: k.definition, source: `${b.name} · reporté du panneau`, entry_mode: "panneau", board_id: b.id, synced_at: now() });
   }
 }
+
+// 8.66 — Le panneau imprimé a changé de forme (V11) : SAV détaillé par service, TRS des trois machines phares,
+// CA comparé au même mois de l'année dernière, tableau de production prévisionnelle, photo NC. Une seule fois,
+// au chargement, le panneau de Marzin déjà en place est remis à cette forme ; les semaines déjà reportées restent,
+// seules les nouvelles cases (vides) apparaissent pour la suite.
+function pnMigrateToV11(base) {
+  if (!base) return base;
+  base.boards ||= [];
+  const existing = base.boards.find((b) => b.id === "PN-MARZIN");
+  if (existing) {
+    if (!(existing.rows || []).some((r) => r.id === "ca2025")) existing.rows = PN_ROWS_MARZIN.map((r) => ({ ...r }));
+    if (existing.slot === "Mardi 10 h" || existing.weekday === 1) { existing.slot = "Jeudi 10 h"; existing.weekday = 3; }
+  } else if (!base.meta?.demo) {
+    // Un vrai site, sans démonstration : le panneau de Marzin n'existe pas encore tant qu'il n'a pas été créé une
+    // première fois. On le pose ici, vide (aucune semaine fictive), prêt à être rempli à la main.
+    base.boards.push({ id: "PN-MARZIN", site_id: "marzin", workshop_id: null, name: "TOP 5 Marzin", slot: "Jeudi 10 h", weekday: 3, messages: 3, rows: PN_ROWS_MARZIN.map((r) => ({ ...r })), created_at: now() });
+  }
+  return base;
+}
+if (typeof upgradeData !== "undefined") { const pnUpBase = upgradeData; upgradeData = function () { return pnMigrateToV11(pnUpBase.apply(this, arguments)); }; }
+{ const pnFreshBase2 = osFreshData; osFreshData = function () { return pnMigrateToV11(pnFreshBase2.apply(this, arguments)); }; }
 
 /* ---------- L’histoire autour du panneau ---------- */
 
@@ -568,6 +626,8 @@ function pnBind(root = document) {
   root.querySelectorAll("[data-pn-site]").forEach((b) => (b.onclick = () => { state.site = b.dataset.pnSite; state.pnWeek = null; try { localStorage.setItem("biaSite", state.site); } catch { /* */ } render(); }));
   const f = root.querySelector("#pnForm");
   if (f) f.onsubmit = (e) => { e.preventDefault(); if (pnSave(f)) render(); };
+  const ph = root.querySelector("#pnPhoto");
+  pnBoardPhoto = ph ? photoPicker("pnPhoto", "pnPhotoPreview", (data.boardWeeks || []).find((w) => `${w.board_id}|${w.week}` === state.pnEdit)?.photo || "") : null;
 }
 const pnOsBindBase = osBind;
 osBind = function () { const out = pnOsBindBase.apply(this, arguments); pnBind(document); return out; };
