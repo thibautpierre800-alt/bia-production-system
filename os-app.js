@@ -351,7 +351,17 @@ function osBind() {
               STORAGE_KEY + "-before-demo",
               JSON.stringify(previous),
             );
-            data = osFreshData(args.demo);
+            /* Comptes, profils, adresse du service et identité de l'appareil ne sont pas du contenu : un
+               changement d'espace ne doit jamais les emporter (8.68.2). */
+            const keep = typeof VG_KEEP === "function" ? VG_KEEP() : null;
+            rfSkip = !!(keep && keep.rf_off);
+            try { data = osFreshData(args.demo); } finally { rfSkip = false; }
+            if (keep) {
+              if (keep.rf_off) { data.settings = data.settings || {}; data.settings.rf_off = true; }
+              if (keep.sync) { data.settings = data.settings || {}; data.settings.sync = keep.sync; }
+              if (keep.device_id) data.meta.device_id = keep.device_id;
+              vgKeepAccess(data, keep);
+            }
             if (!save()) {
               data = previous;
               return;

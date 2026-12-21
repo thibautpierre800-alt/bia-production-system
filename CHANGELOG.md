@@ -1,5 +1,30 @@
 # Changelog
 
+## 8.68.2
+
+### Un vidage n'emporte plus les comptes ni les profils
+
+- Cause : « Vider l'application » ne gardait que le référentiel et l'adresse du service de synchronisation.
+  Les comptes et les profils créés par l'administration étaient effacés, et l'application s'ouvrait alors à tout le monde.
+- Le vidage et le chargement des exemples conservent maintenant les comptes (avec leur mot de passe) et
+  les profils. Ouvrir une session reste obligatoire après un vidage.
+- Même règle pour « Créer un espace de saisie vide » et « Repartir de l'exemple Marzin » (Paramètres) : comptes, profils,
+  adresse du service et identité de l'appareil sont conservés. Leur copie `-before-demo` reste récupérable par « Revenir à mes données ».
+- Le vidage demande de taper VIDER, et rappelle ce qui reste.
+- Une copie d'avant vidage n'écrase plus la précédente : un second vidage met la première en réserve
+  (bouton « Télécharger la version d'avant le vidage précédent »).
+- Récupérer un vidage fait avec la 8.68.1 ou avant : Compte → « Télécharger la version avant vidage », puis
+  « Restaurer une sauvegarde » avec ce fichier.
+
+### Supprimer durablement ateliers et zones
+
+- Le référentiel commun groupe réinjectait les ateliers, zones et machines à chaque ouverture : supprimer des zones
+  à la main ne tenait pas. Un interrupteur `settings.rf_off` coupe désormais cette réinjection ; il survit au vidage
+  et à « Créer un espace de saisie vide ».
+- `scripts/console-supprimer-zones.js` (aucune donnée, à coller dans la console) : sauvegarde téléchargée d'abord, confirmation chiffrée,
+  suppression des ateliers et zones, liens détachés (actions, observations, relevés), sites et machines conservés,
+  contrôle de cohérence avec retour arrière automatique.
+
 ## 8.68.1
 
 ### Des profils que tu paramètres toi-même
