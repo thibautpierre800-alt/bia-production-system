@@ -1,5 +1,22 @@
 # Changelog
 
+## 8.68.1
+
+### Des profils que tu paramètres toi-même
+
+- Dans **Compte → Profils**, le Responsable Lean crée ses propres profils en plus des cinq d'origine :
+  nom, périmètre (tout le Groupe, un seul site ou un atelier), lecture seule ou modification, et pages
+  visibles une par une. On peut partir d'un profil existant et ajuster.
+- Un profil créé apparaît tout de suite dans la création de comptes et s'applique comme les autres :
+  menus, périmètre de site, lecture seule.
+- Les profils voyagent avec les autres données par la synchronisation.
+- Garde-fous : nom unique ; un profil attribué à un compte actif ne peut pas être supprimé ; un profil
+  personnalisé n'est jamais administrateur (Paramètres, Connecteurs, comptes et profils restent
+  réservés au Responsable Lean) ; si un compte arrive sur un poste avant son profil, la connexion est
+  refusée au lieu de retomber sur Responsable Lean.
+- Limite : les droits portent sur les pages visibles, le périmètre de site et la lecture seule. Il n'y a
+  pas de droit fin par fonction à l'intérieur d'une page.
+
 ## 8.68.0
 
 ### Un compte par personne : identifiant, mot de passe, profil et site

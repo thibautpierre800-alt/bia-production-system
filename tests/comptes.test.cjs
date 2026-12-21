@@ -197,3 +197,72 @@ test("Synchronisation : les comptes créés sur un poste verrouillent et ouvrent
   assert.equal(b.q("#idnLogin"), null, "Le mot de passe choisi sur A ouvre B");
   assert.equal(b.run("state.role"), "lean");
 });
+
+function newProfile(a, { name, scope, ro, pages, id }) {
+  a.run(`idnProfileForm(${id ? JSON.stringify(id) : "null"})`);
+  a.fill("#idnProfName", name);
+  a.fill("#idnProfScope", scope);
+  a.q("#idnProfRO").checked = !!ro;
+  a.all('input[name="idnPage"]').forEach((c) => { c.checked = pages.includes(c.value); });
+  a.submit("#idnProfForm");
+}
+
+test("Profil personnalisé : créé par l’administration, attribué à un compte, droits appliqués", async (t) => {
+  const a = start(t);
+  await createAccount(a, { name: "Admin", login: "admin", role: "lean", pw: "Admin-2026", noMust: true });
+  newProfile(a, { name: "Responsable qualité", scope: "site", ro: true, pages: ["actions", "terrain", "audits"] });
+  assert.equal(a.q("#idnProfMsg")?.textContent || "", "", "Pas d’erreur");
+  const pid = a.run("data.profiles[0].id");
+  assert.match(pid, /^PRF-/);
+  assert.equal(a.run(`ROLES[${JSON.stringify(pid)}].label`), "Responsable qualité");
+  assert.equal(a.run(`ROLES[${JSON.stringify(pid)}].readonly`), true);
+  /* Le nom doit être unique, y compris face aux profils d'origine. */
+  newProfile(a, { name: "Opérateur", scope: "site", pages: ["actions"] });
+  assert.match(a.q("#idnProfMsg").textContent, /déjà ce nom/);
+  a.run("closeModal()");
+  /* Attribution à un compte. */
+  const site = a.run("OPERATIONAL_SITES[1].id");
+  a.run("idnForm(null)");
+  a.fill("#idnName", "Quentin Qualité"); a.fill("#idnLoginNew", "quentin");
+  assert.ok(a.all("#idnRole option").some((o) => o.value === pid), "Le profil est proposé dans la création de compte");
+  a.fill("#idnRole", pid); a.fill("#idnSite", site); a.fill("#idnPw", "Qualite-2026");
+  a.q("#idnMust").checked = false;
+  a.submit("#idnAdminForm");
+  await waitFor(() => !a.q("#idnAdminForm"), "création du compte qualité");
+  await logIn(a, "quentin", "Qualite-2026");
+  assert.equal(a.q("#idnLogin"), null);
+  assert.equal(a.run("state.role"), pid);
+  assert.equal(a.run("state.site"), site, "Périmètre : un seul site");
+  assert.equal(a.run("canGroup()"), false);
+  assert.equal(a.run("role().readonly"), true);
+  const ids = a.run("visibleNav().map(n=>n.id)");
+  assert.deepEqual([...ids].sort(), ["account", "actions", "audits", "home", "terrain"].sort());
+  assert.equal(a.run("osIsAdmin()"), false, "Un profil personnalisé n’est jamais administrateur");
+  a.run('state.view="settings";render()');
+  assert.notEqual(a.run("state.view"), "settings", "La page Paramètres lui est fermée");
+});
+
+test("Profil personnalisé : suppression refusée tant qu’il est utilisé ; profil inconnu jamais promu Responsable Lean", async (t) => {
+  const a = start(t);
+  await createAccount(a, { name: "Admin", login: "admin", role: "lean", pw: "Admin-2026", noMust: true });
+  newProfile(a, { name: "Lecteur site", scope: "site", ro: true, pages: ["actions"] });
+  const pid = a.run("data.profiles[0].id");
+  await createAccount(a, { name: "Lea Lecture", login: "lea", role: pid, site: a.run("OPERATIONAL_SITES[0].id"), pw: "Lecture-2026", noMust: true });
+  a.run(`idnProfileArchive(${JSON.stringify(pid)})`);
+  assert.equal(a.run("data.profiles[0].archived_at"), undefined, "Profil attribué : suppression refusée");
+  /* Poste B : le compte arrive AVANT son profil (ordre de synchronisation quelconque). */
+  const users = a.run("JSON.stringify(data.users.filter(u=>u.login).map(r=>({collection:'users',record:r})))");
+  const profiles = a.run("JSON.stringify(data.profiles.map(r=>({collection:'profiles',record:r})))");
+  const b = withCrypto(app(t));
+  b.run('data.meta.demo=false;data.users=[];save();state.role="lean";state.site="group";render()');
+  b.run(`syApplyLot({seq:1,records:${users}},new Set());render()`);
+  await logIn(b, "lea", "Lecture-2026");
+  assert.ok(b.q("#idnLogin"), "Profil encore inconnu : connexion refusée, pas de repli sur Responsable Lean");
+  assert.equal(b.run("idnSessionUser()"), null, "Aucune session ouverte pour un profil inconnu");
+  b.run(`syApplyLot({seq:2,records:${profiles}},new Set());render()`);
+  await logIn(b, "lea", "Lecture-2026");
+  assert.equal(b.q("#idnLogin"), null, "Une fois le profil reçu, la connexion passe");
+  assert.equal(b.run("role().readonly"), true);
+  /* Les profils créés génèrent bien un événement de synchronisation. */
+  assert.ok(a.run(`data.syncQueue.some(q=>q.record_id===${JSON.stringify(pid)})`), "Le profil est mis en file de synchronisation");
+});

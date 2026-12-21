@@ -34,6 +34,35 @@ const IDN_ITER = 150000;
 const IDN_SESSION_MS = 14 * 24 * 3600 * 1000;
 const IDN_ROLE_ORDER = ["lean", "dg", "director", "teamlead", "operator"];
 
+/* ---------- Profils personnalisés ----------
+   Les cinq profils d'origine (DG, Responsable Lean, Directeur de site, Chef d'équipe, Opérateur) restent
+   fixes. Le Responsable Lean peut en ajouter d'autres : nom, périmètre, lecture seule, pages visibles.
+   Ils sont rangés dans data.profiles (identifiants PRF-…) et injectés dans ROLES à chaque rendu, ce qui
+   en fait des profils comme les autres pour tout le reste de l'application. Un profil personnalisé ne
+   peut jamais être administrateur : l'administration reste réservée au profil Responsable Lean. */
+const IDN_BUILTIN = ["lean", "dg", "director", "teamlead", "operator"];
+const IDN_NOT_PAGES = ["settings", "connectors", "account", "home"];
+function idnProfiles() { return (data.profiles || []).filter((p) => p && p.id && !p.archived_at); }
+function idnSyncRoles() {
+  const live = new Set(idnProfiles().map((p) => p.id));
+  for (const id of Object.keys(ROLES)) if (id.startsWith("PRF-") && !live.has(id)) { delete ROLES[id]; delete ESSENTIAL_NAV[id]; delete MOBILE_NAV[id]; }
+  for (const p of idnProfiles()) {
+    const nav = [...new Set(["home", ...(p.nav || []), "account"])];
+    ROLES[p.id] = { label: p.name, scope: ["group", "site", "workshop"].includes(p.scope) ? p.scope : "workshop", readonly: !!p.readonly, nav, custom: true };
+    ESSENTIAL_NAV[p.id] = nav;
+    MOBILE_NAV[p.id] = nav.slice(0, 4);
+  }
+}
+/* Un profil personnalisé inconnu (pas encore arrivé par la synchronisation, ou supprimé) ne doit JAMAIS
+   retomber sur « Responsable Lean », comme le fait normalizeRoleId : il donne null et la connexion est refusée. */
+function idnRid(roleId) {
+  if (ROLES[roleId]) return roleId;
+  if (String(roleId || "").startsWith("PRF-")) return null;
+  return normalizeRoleId(roleId);
+}
+function idnRoleLabel(roleId) { const id = idnRid(roleId); return id ? ROLES[id].label : "Profil indisponible"; }
+function idnRoleIds() { return [...IDN_BUILTIN, ...idnProfiles().map((p) => p.id)]; }
+
 /* ---------- Empreinte du mot de passe ---------- */
 
 function idnWebCrypto() {
@@ -67,7 +96,7 @@ function idnGenerate(length = 10) {
   const bytes = c ? c.getRandomValues(new Uint8Array(length)) : Array.from({ length }, () => Math.floor(Math.random() * 256));
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
-function idnMinLen(roleId) { return ["operator", "teamlead"].includes(normalizeRoleId(roleId)) ? 6 : 8; }
+function idnMinLen(roleId) { return ["operator", "teamlead"].includes(idnRid(roleId)) ? 6 : 8; }
 function idnPolicy(password, login, roleId) {
   const p = String(password || ""), min = idnMinLen(roleId);
   if (p.length < min) return `Le mot de passe doit comporter au moins ${min} caractères.`;
@@ -85,7 +114,7 @@ function idnFind(login) {
   return key ? idnUsers().find((u) => String(u.login).toLowerCase() === key) : null;
 }
 function idnAdminCount(exceptId) {
-  return idnUsers().filter((u) => u.id !== exceptId && u.active !== false && normalizeRoleId(u.role) === "lean").length;
+  return idnUsers().filter((u) => u.id !== exceptId && u.active !== false && idnRid(u.role) === "lean").length;
 }
 function idnLoginFromName(name) {
   return String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -116,8 +145,9 @@ function idnEndSession() { try { localStorage.removeItem(IDN_SESSION); } catch {
 function idnSessionUser() {
   const s = idnReadSession();
   if (!s || !s.uid || !(Date.now() - Number(s.at) < IDN_SESSION_MS)) return null;
+  idnSyncRoles();
   const u = idnUsers().find((x) => x.id === s.uid);
-  if (!u || u.active === false || s.pwv !== idnPwv(u)) return null;
+  if (!u || u.active === false || s.pwv !== idnPwv(u) || !idnRid(u.role)) return null;
   return u;
 }
 function idnWait() {
@@ -133,7 +163,8 @@ function idnClearFails() { try { localStorage.removeItem(IDN_FAILS); } catch { /
 
 /* Le profil et le périmètre viennent du compte, plus du sélecteur. Un profil hors Groupe reste sur son site. */
 function idnApplyUser(u) {
-  const roleId = normalizeRoleId(u.role), changed = state.role !== roleId;
+  idnSyncRoles();
+  const roleId = idnRid(u.role) || "operator", changed = state.role !== roleId;
   state.userId = u.id;
   state.role = roleId;
   if (changed) { state.interfaceMode = preferredInterfaceMode(roleId); state.dailyLevel = defaultDailyLevel(roleId); state.receipt = null; }
@@ -178,6 +209,10 @@ body.idn-on .role-field select{display:none}
 .idn-row .field{flex:1 1 160px}
 .idn-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--amber-soft,#fff2d8);color:var(--amber,#a86500);font-size:11px;font-weight:800}
 .idn-off td{color:var(--muted,#6E5F52)}
+.idn-pages{border:1px solid var(--line,#E2D9CD);border-radius:8px;padding:10px 12px;display:grid;gap:8px}
+.idn-pg{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.idn-pg b{flex:0 0 100%;font-size:12px;color:var(--muted,#6E5F52)}
+.idn-pg label{font-size:13px}
 `;
   document.head.appendChild(s);
 }
@@ -219,7 +254,8 @@ async function idnSubmit(event) {
   try {
     const user = idnFind(login);
     /* Même durée de réponse que le compte existe ou non. */
-    const ok = user && user.active !== false ? await idnVerify(password, user.pw) : (await idnHash(password).catch(() => null), false);
+    idnSyncRoles();
+    const ok = user && user.active !== false && idnRid(user.role) ? await idnVerify(password, user.pw) : (await idnHash(password).catch(() => null), false);
     if (!ok) { idnFail(); return idnSay("Identifiant ou mot de passe incorrect."); }
     idnClearFails();
     idnStartSession(user);
@@ -253,7 +289,7 @@ function idnDecorate() {
     const label = field.querySelector("span");
     if (label) label.textContent = "Connecté";
     if (!chip) { chip = document.createElement("div"); chip.id = "idnChip"; chip.className = "idn-chip"; field.appendChild(chip); }
-    chip.innerHTML = `<b>${esc(u.name)}</b><small>${esc(ROLES[normalizeRoleId(u.role)]?.label || "")}</small><button type="button" class="btn small ghost" data-idn-logout>Déconnexion</button>`;
+    chip.innerHTML = `<b>${esc(u.name)}</b><small>${esc(idnRoleLabel(u.role))}</small><button type="button" class="btn small ghost" data-idn-logout>Déconnexion</button>`;
     chip.querySelector("[data-idn-logout]").onclick = (e) => { e.preventDefault(); idnLogout(); };
   }
   const initials = $("profileInitials"); if (initials) initials.textContent = idnInitials(u.name);
@@ -301,7 +337,7 @@ function idnChangeForm(forced = false) {
 /* ---------- Gérer les comptes (administration Groupe) ---------- */
 
 function idnRoleOptions(selected) {
-  return IDN_ROLE_ORDER.map((id) => `<option value="${id}" ${id === selected ? "selected" : ""}>${esc(ROLES[id].label)}</option>`).join("");
+  return idnRoleIds().map((id) => `<option value="${id}" ${id === selected ? "selected" : ""}>${esc(ROLES[id].label)}</option>`).join("");
 }
 function idnSiteOptions(selected) {
   return OPERATIONAL_SITES.map((s) => `<option value="${s.id}" ${s.id === selected ? "selected" : ""}>${esc(s.name)}</option>`).join("");
@@ -314,7 +350,8 @@ function idnForm(id) {
   if (!osIsAdmin()) return toast("Réservé à l’administration Groupe.");
   const user = id ? data.users.find((u) => u.id === id) : null;
   const hasAccess = !!user?.login, first = !idnEnforced();
-  const roleId = normalizeRoleId(user?.role || (first ? "lean" : "operator"));
+  idnSyncRoles();
+  const roleId = idnRid(user?.role || (first ? "lean" : "operator")) || "operator";
   const siteId = user?.site_id && user.site_id !== "group" ? user.site_id : OPERATIONAL_SITES[0]?.id;
   const title = user ? (hasAccess ? `Compte · ${user.name}` : `Donner un accès · ${user.name}`) : first ? "Premier compte administrateur" : "Nouveau compte";
   modal(title, `<form id="idnAdminForm" class="idn-form">
@@ -365,7 +402,7 @@ function idnForm(id) {
         pw = await idnHash(password); must = $("idnMust").checked;
       } else {
         const active = $("idnActive").value === "true", stillAdmin = active && roleOut === "lean";
-        if (!stillAdmin && normalizeRoleId(user.role) === "lean" && user.active !== false && idnAdminCount(user.id) === 0)
+        if (!stillAdmin && idnRid(user.role) === "lean" && user.active !== false && idnAdminCount(user.id) === 0)
           return say("Il doit rester au moins un administrateur actif (profil Responsable Lean).");
         if (!active && user.id === state.userId) return say("Vous ne pouvez pas désactiver votre propre compte.");
       }
@@ -417,7 +454,7 @@ function idnToggle(id) {
   const target = user.active === false;
   if (!target) {
     if (user.id === state.userId) return toast("Vous ne pouvez pas désactiver votre propre compte.");
-    if (normalizeRoleId(user.role) === "lean" && idnAdminCount(user.id) === 0) return toast("Il doit rester au moins un administrateur actif.");
+    if (idnRid(user.role) === "lean" && idnAdminCount(user.id) === 0) return toast("Il doit rester au moins un administrateur actif.");
   }
   if (commitData(() => { const row = data.users.find((x) => x.id === id); row.active = target; row.updated_at = now(); })) {
     toast(target ? `${user.name} est réactivé.` : `${user.name} est désactivé : la connexion lui est refusée.`);
@@ -425,15 +462,94 @@ function idnToggle(id) {
   }
 }
 
+
+/* ---------- Écran Profils (administration Groupe) ---------- */
+
+function idnPageChoices() {
+  const seen = new Set(), out = [];
+  for (const n of [...NAV, ...(typeof OS_NAV !== "undefined" ? OS_NAV : [])]) {
+    if (!n || seen.has(n.id) || IDN_NOT_PAGES.includes(n.id)) continue;
+    seen.add(n.id); out.push(n);
+  }
+  return out;
+}
+function idnScopeName(scope) { return scope === "group" ? "Tout le Groupe" : scope === "site" ? "Un seul site" : "Un atelier d’un site"; }
+function idnProfileUsers(id) { return (data.users || []).filter((u) => u.role === id && u.login && !u.archived_at && u.active !== false); }
+function idnProfileForm(id) {
+  if (!osIsAdmin()) return toast("Réservé à l’administration Groupe.");
+  const p = id ? data.profiles.find((x) => x.id === id) : null;
+  const pages = idnPageChoices(), has = new Set(p ? p.nav || [] : ["sqcdp", "actions", "terrain"]);
+  const groups = [...new Set(pages.map((n) => n.group))];
+  modal(p ? `Profil · ${p.name}` : "Nouveau profil", `<form id="idnProfForm" class="idn-form">
+    <p class="hint">Un profil décide de ce que voit la personne et de ce qu’elle peut modifier. L’accueil et le compte sont toujours accessibles. L’administration reste réservée au profil Responsable Lean.</p>
+    <label class="field">Nom du profil<input id="idnProfName" required maxlength="40" value="${esc(p?.name || "")}" placeholder="Exemple : Responsable qualité"></label>
+    <div class="idn-row">
+      <label class="field">Périmètre<select id="idnProfScope">${["group", "site", "workshop"].map((x) => `<option value="${x}" ${(p?.scope || "site") === x ? "selected" : ""}>${idnScopeName(x)}</option>`).join("")}</select></label>
+      <label class="field">Partir d’un profil existant<select id="idnProfFrom"><option value="">— Aucun —</option>${idnRoleIds().filter((r) => ROLES[r]).map((r) => `<option value="${esc(r)}">${esc(ROLES[r].label)}</option>`).join("")}</select></label>
+    </div>
+    <label><input type="checkbox" id="idnProfRO" ${p?.readonly ? "checked" : ""}> Lecture seule : la personne consulte sans rien modifier</label>
+    <fieldset class="idn-pages"><legend>Pages visibles</legend>
+      ${groups.map((g) => `<div class="idn-pg"><b>${esc(g)}</b>${pages.filter((n) => n.group === g).map((n) => `<label><input type="checkbox" name="idnPage" value="${esc(n.id)}" ${has.has(n.id) ? "checked" : ""}> ${esc(n.label)}</label>`).join("")}</div>`).join("")}
+    </fieldset>
+    <p id="idnProfMsg" class="idn-msg" role="alert"></p>
+    <div class="form-actions"><button class="btn">${p ? "Enregistrer" : "Créer le profil"}</button><button type="button" class="btn ghost" data-close-modal>Annuler</button></div>
+  </form>`);
+  $("idnProfFrom").onchange = (e) => {
+    const src = ROLES[e.target.value]; if (!src) return;
+    document.querySelectorAll('input[name="idnPage"]').forEach((c) => { c.checked = src.nav.includes(c.value); });
+    $("idnProfRO").checked = !!src.readonly; $("idnProfScope").value = src.scope;
+  };
+  $("idnProfForm").onsubmit = (e) => {
+    e.preventDefault();
+    const say = (t) => { $("idnProfMsg").textContent = t; };
+    const name = $("idnProfName").value.trim().replace(/\s+/g, " ");
+    if (name.length < 3) return say("Le nom doit comporter au moins 3 caractères.");
+    const clash = [...IDN_BUILTIN.map((r) => ROLES[r].label), ...idnProfiles().filter((x) => x.id !== p?.id).map((x) => x.name)];
+    if (clash.some((l) => String(l).toLowerCase() === name.toLowerCase())) return say("Un profil porte déjà ce nom.");
+    const nav = [...document.querySelectorAll('input[name="idnPage"]:checked')].map((c) => c.value);
+    if (!nav.length) return say("Choisissez au moins une page visible.");
+    const scope = $("idnProfScope").value, readonly = $("idnProfRO").checked;
+    const ok = commitData(() => {
+      data.profiles ||= [];
+      let row = p ? data.profiles.find((x) => x.id === p.id) : null;
+      const isNew = !row;
+      if (isNew) { row = { id: uid("PRF").replace(/[^A-Za-z0-9-]/g, ""), site_id: "group", created_at: now() }; data.profiles.unshift(row); }
+      Object.assign(row, { name, scope, readonly, nav, updated_at: now() });
+      data.activity.push({ id: uid("EVT"), record_id: row.id, site_id: "group", at: now(), actor: osActor(), event: isNew ? "Création" : "Modification", fields: ["name", "scope", "readonly", "nav"], changes: { name: { before: p?.name ?? null, after: name } }, from: null, to: null });
+    });
+    if (!ok) return;
+    closeModal(); idnSyncRoles(); toast(p ? "Profil enregistré." : `Profil « ${name} » créé : vous pouvez maintenant l’attribuer à un compte.`); render();
+  };
+}
+function idnProfileArchive(id) {
+  if (!osIsAdmin()) return toast("Réservé à l’administration Groupe.");
+  const p = (data.profiles || []).find((x) => x.id === id);
+  if (!p) return;
+  const used = idnProfileUsers(id);
+  if (used.length) return toast(`Ce profil est attribué à ${used.length} compte(s) actif(s) (${used.slice(0, 3).map((u) => u.name).join(", ")}${used.length > 3 ? "…" : ""}). Changez leur profil d’abord.`);
+  if (commitData(() => {
+    const row = data.profiles.find((x) => x.id === id); row.archived_at = now(); row.updated_at = now();
+    data.activity.push({ id: uid("EVT"), record_id: id, site_id: "group", at: now(), actor: osActor(), event: "Archivage", fields: ["archived_at"], changes: {}, from: null, to: null });
+  })) { idnSyncRoles(); toast("Profil supprimé de la liste."); render(); }
+}
+function idnProfilesBlock() {
+  const rows = idnProfiles().map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(idnScopeName(p.scope))}</td><td>${p.readonly ? "Lecture seule" : "Modification"}</td><td>${(p.nav || []).length} page(s)</td><td>${idnProfileUsers(p.id).length}</td>
+      <td><button type="button" class="btn small ghost" data-idn-pedit="${esc(p.id)}">Modifier</button> <button type="button" class="btn small ghost" data-idn-pdel="${esc(p.id)}">Supprimer</button></td></tr>`).join("");
+  return `<section class="panel section idn-block"><div class="section-title"><h2>Profils</h2><span class="badge">${5 + idnProfiles().length}</span></div>
+    <p class="hint">Les cinq profils d’origine sont fixes. Ajoutez les vôtres, avec les pages visibles, le périmètre et la lecture seule, puis attribuez-les à des comptes.</p>
+    ${rows ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Profil</th><th>Périmètre</th><th>Droits</th><th>Pages</th><th>Comptes</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Aucun profil personnalisé pour l’instant.</p>'}
+    <div class="form-actions"><button type="button" class="btn ghost" data-idn-pnew>Créer un profil</button></div></section>`;
+}
+
 /* ---------- Les blocs de la page Compte ---------- */
 
 function idnAccountBlock() {
   const me = idnEnforced() ? idnSessionUser() : null;
   let html = "";
-  if (me) html += `<section class="panel section idn-block"><div class="section-title"><h2>Mon compte</h2><span class="badge">${esc(ROLES[normalizeRoleId(me.role)]?.label || "")}</span></div>
+  if (me) html += `<section class="panel section idn-block"><div class="section-title"><h2>Mon compte</h2><span class="badge">${esc(idnRoleLabel(me.role))}</span></div>
     <p class="hint"><b>${esc(me.name)}</b> · identifiant <code>${esc(me.login)}</code> · ${esc(idnScopeLabel(me))}</p>
     <div class="form-actions"><button type="button" class="btn ghost" data-idn-pw>Changer mon mot de passe</button><button type="button" class="btn ghost" data-idn-logout>Se déconnecter</button></div></section>`;
-  if (osIsAdmin()) html += idnAdminBlock();
+  if (osIsAdmin()) html += idnAdminBlock() + idnProfilesBlock();
   return html;
 }
 function idnAdminBlock() {
@@ -442,7 +558,7 @@ function idnAdminBlock() {
   const without = (data.users || []).filter((u) => !u.login && !u.archived_at);
   const rows = withLogin.map((u) => `<tr class="${u.active === false ? "idn-off" : ""}">
       <td><b>${esc(u.name)}</b>${u.must_change ? '<span class="idn-tag">mot de passe provisoire</span>' : ""}</td><td><code>${esc(u.login)}</code></td>
-      <td>${esc(ROLES[normalizeRoleId(u.role)]?.label || "")}</td><td>${esc(idnScopeLabel(u))}</td><td>${u.active === false ? "Inactif" : "Actif"}</td>
+      <td>${esc(idnRoleLabel(u.role))}</td><td>${esc(idnScopeLabel(u))}</td><td>${u.active === false ? "Inactif" : "Actif"}</td>
       <td><button type="button" class="btn small ghost" data-idn-edit="${esc(u.id)}">Modifier</button>
           <button type="button" class="btn small ghost" data-idn-reset="${esc(u.id)}">Mot de passe</button>
           <button type="button" class="btn small ghost" data-idn-toggle="${esc(u.id)}">${u.active === false ? "Réactiver" : "Désactiver"}</button></td></tr>`).join("");
@@ -451,7 +567,7 @@ function idnAdminBlock() {
       : '<p class="hint sy-off"><b>La connexion n’est pas encore activée.</b> Créez d’abord <b>votre compte Responsable Lean</b> : dès qu’il existe, l’identification devient obligatoire sur chaque appareil qui reçoit les données partagées.</p>'}
     ${withLogin.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Nom</th><th>Identifiant</th><th>Profil</th><th>Périmètre</th><th>État</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
     <div class="form-actions"><button type="button" class="btn" data-idn-new>${enforced ? "Créer un compte" : "Créer le premier compte administrateur"}</button></div>
-    ${without.length ? `<details class="section"><summary>Personnes de la liste sans accès · ${without.length}</summary><div class="list">${without.slice(0, 60).map((u) => `<div class="row compact"><div><b>${esc(u.name)}</b><p>${esc(ROLES[normalizeRoleId(u.role)]?.label || "")} · ${esc(idnScopeLabel(u))}</p></div><button type="button" class="btn small ghost" data-idn-edit="${esc(u.id)}">Donner un accès</button></div>`).join("")}</div></details>` : ""}
+    ${without.length ? `<details class="section"><summary>Personnes de la liste sans accès · ${without.length}</summary><div class="list">${without.slice(0, 60).map((u) => `<div class="row compact"><div><b>${esc(u.name)}</b><p>${esc(idnRoleLabel(u.role))} · ${esc(idnScopeLabel(u))}</p></div><button type="button" class="btn small ghost" data-idn-edit="${esc(u.id)}">Donner un accès</button></div>`).join("")}</div></details>` : ""}
   </section>`;
 }
 
@@ -477,6 +593,9 @@ function idnAdminBlock() {
     root.querySelectorAll("[data-idn-edit]").forEach((b) => (b.onclick = () => idnForm(b.dataset.idnEdit)));
     root.querySelectorAll("[data-idn-reset]").forEach((b) => (b.onclick = () => idnResetForm(b.dataset.idnReset)));
     root.querySelectorAll("[data-idn-toggle]").forEach((b) => (b.onclick = () => idnToggle(b.dataset.idnToggle)));
+    root.querySelectorAll("[data-idn-pnew]").forEach((b) => (b.onclick = () => idnProfileForm(null)));
+    root.querySelectorAll("[data-idn-pedit]").forEach((b) => (b.onclick = () => idnProfileForm(b.dataset.idnPedit)));
+    root.querySelectorAll("[data-idn-pdel]").forEach((b) => (b.onclick = () => idnProfileArchive(b.dataset.idnPdel)));
     root.querySelectorAll("[data-idn-pw]").forEach((b) => (b.onclick = () => idnChangeForm(false)));
     root.querySelectorAll("#appView [data-idn-logout]").forEach((b) => (b.onclick = () => idnLogout()));
     return out;
@@ -485,8 +604,8 @@ function idnAdminBlock() {
   /* Le formulaire général des utilisateurs (Paramètres) ne doit pas pouvoir retirer le dernier administrateur. */
   const baseCheck = osCheckForm;
   osCheckForm = function (key, row, old) {
-    if (key === "users" && old?.login && old.pw && old.active !== false && normalizeRoleId(old.role) === "lean") {
-      const stays = row.active !== false && normalizeRoleId(row.role) === "lean";
+    if (key === "users" && old?.login && old.pw && old.active !== false && idnRid(old.role) === "lean") {
+      const stays = row.active !== false && idnRid(row.role) === "lean";
       if (!stays && idnAdminCount(old.id) === 0) throw Error("Il doit rester au moins un administrateur actif (profil Responsable Lean).");
     }
     return baseCheck.apply(this, arguments);
@@ -495,6 +614,7 @@ function idnAdminBlock() {
   /* La porte : tant qu'un compte existe, rien ne s'affiche sans session valide. */
   const baseRender = render;
   render = function () {
+    idnSyncRoles();
     if (idnEnforced()) {
       const u = idnSessionUser();
       if (!u) {
