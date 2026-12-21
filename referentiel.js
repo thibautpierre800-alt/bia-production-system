@@ -112,9 +112,13 @@ function rfSocle() {
 }
 
 let rfDirty = false;
+/* Interrupteur : quand l'organisation réelle est gérée à la main (ou supprimée), le socle n'est plus réinjecté.
+   `settings.rf_off` le porte dans les données ; `rfSkip` le porte le temps d'un vidage ou d'une reconstruction. */
+let rfSkip = false;
 
 function rfApply(target) {
   if (!target || typeof target !== "object") return target;
+  if (rfSkip || (target.settings && target.settings.rf_off)) return target;
   const socle = rfSocle(), stamp = typeof now === "function" ? now() : new Date().toISOString();
   let changed = false;
   for (const [key] of RF_KEYS) {

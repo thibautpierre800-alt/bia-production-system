@@ -266,3 +266,84 @@ test("Profil personnalisé : suppression refusée tant qu’il est utilisé ; pr
   /* Les profils créés génèrent bien un événement de synchronisation. */
   assert.ok(a.run(`data.syncQueue.some(q=>q.record_id===${JSON.stringify(pid)})`), "Le profil est mis en file de synchronisation");
 });
+
+test("Vidage de l’application : la sauvegarde d’avant permet de retrouver comptes et profils", async (t) => {
+  const a = start(t);
+  a.run('data=vgEmpty(null);save();state.role="lean";state.site="group";render()');
+  await createAccount(a, { name: "Admin", login: "admin", role: "lean", pw: "Admin-2026", noMust: true });
+  newProfile(a, { name: "Responsable qualité", scope: "site", pages: ["actions"] });
+  assert.equal(a.run("data.profiles.length"), 1);
+  a.run("vgWipe()");
+  /* Cas de la 8.68.1, qui emportait les comptes : on le simule pour vérifier le chemin de secours. */
+  a.run("data.users=[];data.profiles=[];save()");
+  assert.equal(a.run("idnUsers().length"), 0, "Comptes perdus");
+  const backup = a.run("localStorage.getItem(STORAGE_KEY+'-avant-vidage')");
+  assert.ok(backup && backup.includes("Responsable qualité"), "La sauvegarde d’avant vidage contient le profil");
+  /* Restauration par le circuit officiel d'import. */
+  a.run(`state.role="lean";data=validateImport(JSON.parse(localStorage.getItem(STORAGE_KEY+'-avant-vidage')));save();render()`);
+  assert.equal(a.run("data.profiles.length"), 1, "Profil retrouvé");
+  assert.equal(a.run("idnUsers().length"), 1, "Compte retrouvé");
+});
+
+test("Vidage : conserve comptes et profils, exige la confirmation VIDER, et ne détruit pas la copie précédente", async (t) => {
+  const a = start(t);
+  a.run('data=vgEmpty(null);save();state.role="lean";state.site="group";render()');
+  await createAccount(a, { name: "Admin", login: "admin", role: "lean", pw: "Admin-2026", noMust: true });
+  newProfile(a, { name: "Responsable qualité", scope: "site", pages: ["actions"] });
+  a.run("commitData(()=>{data.actions.push({id:'AC-1',site_id:'marzin',title:'t',status:'Ouverte',family:'Flux',created_at:now(),updated_at:now()})})");
+  /* Sans confirmation, rien ne part. */
+  a.run("vgConfirm()");
+  a.fill("#vgWord", "vider");
+  a.submit("#vgForm");
+  assert.match(a.q("#vgMsg").textContent, /VIDER/);
+  assert.equal(a.run("data.actions.length"), 1);
+  a.run("closeModal();data.actions=[];save();vgConfirm()");
+  a.fill("#vgWord", "VIDER");
+  a.submit("#vgForm");
+  assert.equal(a.run("idnUsers().length"), 1, "Le compte est conservé");
+  assert.equal(a.run("data.profiles.length"), 1, "Le profil est conservé");
+  assert.equal(a.run("idnEnforced()"), true, "La connexion reste obligatoire");
+  assert.ok(a.run("!!idnSessionUser()"), "La session en cours reste valable");
+  const first = a.run("localStorage.getItem(STORAGE_KEY+'-avant-vidage')");
+  /* Un second vidage met la première copie en réserve au lieu de l'écraser. */
+  a.run("vgWipe()");
+  assert.equal(a.run("localStorage.getItem(STORAGE_KEY+'-avant-vidage-prec')"), first, "La copie précédente est conservée");
+});
+
+test("Espace de saisie vide (Paramètres) : conserve comptes et profils, et « Revenir à mes données » fonctionne", async (t) => {
+  const a = start(t);
+  a.run('data=vgEmpty(null);save();state.role="lean";state.site="group";render()');
+  await createAccount(a, { name: "Admin", login: "admin", role: "lean", pw: "Admin-2026", noMust: true });
+  newProfile(a, { name: "Responsable qualité", scope: "site", pages: ["actions"] });
+  a.run('state.view="settings";render()');
+  a.q('[data-os="emptyData"]').click();
+  await settle(100);
+  a.q('[data-os="replaceData"]').click();
+  await settle(200);
+  assert.equal(a.run("idnUsers().length"), 1, "Compte conservé");
+  assert.equal(a.run("data.profiles.length"), 1, "Profil conservé");
+  assert.ok(a.run("!!localStorage.getItem(STORAGE_KEY+'-before-demo')"), "Copie gardée");
+  /* Et le retour est possible, depuis le bas de la page Paramètres. */
+  a.run('state.view="settings";render()');
+  assert.ok(a.q('[data-os="restoreDemo"]'), "« Revenir à mes données » est proposé");
+});
+
+test("Zones : le script console supprime ateliers et zones, garde les sites, et le référentiel ne les réinjecte plus", async (t) => {
+  const fs = require("node:fs"), path = require("node:path");
+  const a = await app(t);
+  a.run('state.role="lean"; data.meta.demo=true;');
+  const avant = a.run("({s:data.sites.length,w:data.workshops.length,z:data.zones.length,m:data.machines.length})");
+  assert.ok(avant.w > 0 && avant.z > 0, "le jeu de départ contient des ateliers et des zones");
+  a.w.confirm = () => true; a.w.alert = () => {};
+  a.run(fs.readFileSync(path.join(__dirname, "..", "scripts", "console-supprimer-zones.js"), "utf8"));
+  const apres = a.run("({s:data.sites.length,w:data.workshops.length,z:data.zones.length,m:data.machines.length,off:data.settings.rf_off,orph:osIntegrity(data).length,stash:!!localStorage.getItem(STORAGE_KEY+'-avant-suppression-zones')})");
+  assert.equal(apres.s, avant.s, "les sites restent");
+  assert.equal(apres.w, 0); assert.equal(apres.z, 0);
+  assert.equal(apres.m, avant.m, "les machines sont conservées par défaut");
+  assert.equal(apres.off, true); assert.equal(apres.orph, 0, "aucun lien orphelin"); assert.ok(apres.stash, "copie locale gardée");
+  /* Un rechargement (migration) ne ramène rien. */
+  const rejoue = a.run("(()=>{const d=upgradeData(JSON.parse(JSON.stringify(data)));return {w:d.workshops.length,z:d.zones.length}})()");
+  assert.equal(rejoue.w + rejoue.z, 0, "rien n’est réinjecté");
+  /* Les écrans principaux s'affichent sans atelier ni zone. */
+  for (const v of ["home", "settings", "actions"]) { a.run(`state.view="${v}";render()`); assert.ok(a.q("main, #app, body"), v); }
+});
