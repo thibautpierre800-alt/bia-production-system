@@ -1,5 +1,38 @@
 # Changelog
 
+## 8.68.0
+
+### Un compte par personne : identifiant, mot de passe, profil et site
+
+Jusqu'ici on changeait de profil d'un clic, avec deux codes à quatre chiffres écrits dans le code public.
+Maintenant que les sites partagent leurs données, il faut savoir qui est devant l'écran.
+
+- Nouveau fichier `comptes.js`. Dans **Compte → Comptes utilisateurs**, le Responsable Lean crée des
+  comptes : nom, identifiant, mot de passe provisoire, profil, site et, pour un chef d'équipe ou un
+  opérateur, atelier. Le profil donne les droits, le site fixe ce que la personne voit : « chaque site
+  voit le sien, le Groupe voit tout ».
+- Tant qu'aucun compte n'existe, l'application s'ouvre comme avant. Le premier compte doit être
+  Responsable Lean ; dès qu'il existe, la connexion devient obligatoire, y compris sur les autres
+  appareils quand les comptes leur arrivent par la synchronisation.
+- Mot de passe : jamais conservé, seulement son empreinte (PBKDF2-SHA-256, sel propre à chaque compte,
+  150 000 itérations), rangée de façon à ne jamais apparaître dans le journal d'activité. 8 caractères
+  minimum (6 pour chef d'équipe et opérateur). Après 5 échecs, 60 secondes d'attente. Message d'erreur
+  identique que l'identifiant existe ou non.
+- Session de 14 jours sur l'appareil. Une réinitialisation du mot de passe, une désactivation ou une
+  suppression du compte coupe toutes les sessions ouvertes.
+- Chacun change son mot de passe depuis Compte. Un mot de passe provisoire impose d'en choisir un nouveau
+  à la première connexion. Le DG, en lecture seule, peut changer le sien et rien d'autre.
+- Garde-fous : le dernier administrateur actif ne peut être ni rétrogradé ni désactivé (y compris par le
+  formulaire général des utilisateurs) ; on ne désactive pas son propre compte.
+- Le sélecteur de profil de l'en-tête est masqué une fois connecté : le profil vient du compte.
+
+**Limites à connaître** (« comptes simples »). Le mot de passe est vérifié dans le navigateur et les
+données restent copiées dans chaque navigateur : quelqu'un qui maîtrise les outils de développement peut
+contourner l'écran de connexion et lire les données des autres sites. C'est une barrière d'usage, pas une
+protection forte. Les empreintes voyagent avec les autres données par la synchronisation. Une protection
+forte demanderait que le service de synchronisation vérifie lui-même les comptes et ne distribue à chacun
+que son périmètre.
+
 ## 8.67.0
 
 ### Les sites se voient enfin entre eux : le service de synchronisation
