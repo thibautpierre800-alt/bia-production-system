@@ -1,5 +1,27 @@
 # Changelog
 
+## 8.67.0
+
+### Les sites se voient enfin entre eux : le service de synchronisation
+
+Jusqu'ici, une saisie faite à Marzin restait à Marzin : chaque poste gardait ses données dans son propre
+navigateur, sans qu'aucun autre appareil ne les voie — y compris toi, sur un autre poste que celui où tu
+avais saisi. C'était un manque de fond, pas un détail.
+
+- Nouveau fichier `sync-server.js` : un petit service, sans aucune dépendance à installer (`npm install`
+  non nécessaire), à faire tourner en continu sur le serveur BIA à côté du site. Il reçoit les écritures
+  de chaque appareil et les restitue aux autres.
+- Le protocole côté application existait déjà (`synchro.js`) mais n'avait jamais de service en face : il
+  est maintenant opérationnel de bout en bout, testé avec deux appareils simulés qui créent et modifient
+  la même action et se la transmettent dans les deux sens.
+- Réglage dans Compte → « Partage des données entre les sites » : adresse du service, jeton partagé, nom
+  de l'appareil, puis activer l'envoi/réception automatique (toutes les minutes).
+- Règle de conflit : la modification la plus récente gagne, sauf si l'appareil a lui-même une
+  modification non encore envoyée sur le même enregistrement — dans ce cas la version locale est gardée
+  et le conflit est visible à l'écran, jamais effacé en silence.
+- À déployer avec Samir : voir `DEPLOY-SYNC.md` pour la marche à suivre (lancement du service, réglage
+  du jeton, relais IIS recommandé pour éviter un souci de Content-Security-Policy).
+
 ## 8.66.0
 
 ### Le panneau TOP 5 de Marzin suit le panneau imprimé (V11)
