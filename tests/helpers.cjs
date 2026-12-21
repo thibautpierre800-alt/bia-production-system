@@ -69,6 +69,7 @@ const scripts = [
   "referentiel.js",
   "synchro.js",
   "top5-planche.js",
+  "comptes.js",
   "boot.js",
 ];
 function app(t, stored, url = "https://bia.example/bia-production-system/") {
