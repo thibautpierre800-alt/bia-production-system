@@ -347,3 +347,22 @@ test("Zones : le script console supprime ateliers et zones, garde les sites, et 
   /* Les écrans principaux s'affichent sans atelier ni zone. */
   for (const v of ["home", "settings", "actions"]) { a.run(`state.view="${v}";render()`); assert.ok(a.q("main, #app, body"), v); }
 });
+
+test("Machines : le script console retire les machines sans zone et leurs enregistrements TPM, garde les autres", async (t) => {
+  const fs = require("node:fs"), path = require("node:path");
+  const a = await app(t);
+  a.run('state.role="lean"; data.meta.demo=true;');
+  a.run(`data.zones.push({id:"ZONE-T1",site_id:"marzin",workshop_id:null,name:"Zone test"});
+    data.machines.forEach(m=>{m.zone_id=null});
+    data.machines.push({id:"MAC-GARDEE",site_id:"marzin",zone_id:"ZONE-T1",name:"Gardée",criticality:"A",cil:[]});
+    const vieille=data.machines[0].id;
+    data.tpmTags=[{id:"T1",site_id:"marzin",machine_id:vieille},{id:"T2",site_id:"marzin",machine_id:"MAC-GARDEE"}];
+    data.breakdowns=[{id:"B1",site_id:"marzin",machine_id:vieille,start:"2026-12-01T08:00"}];
+    data.mlLines=[{id:"L1",site_id:"marzin",name:"L",machine_id:vieille}];`);
+  a.w.confirm = () => true; a.w.alert = () => {};
+  a.run(fs.readFileSync(path.join(__dirname, "..", "scripts", "console-supprimer-machines.js"), "utf8"));
+  const r = a.run("({m:data.machines.map(x=>x.id),t:data.tpmTags.map(x=>x.id),b:data.breakdowns.length,l:data.mlLines[0].machine_id,off:data.settings.rf_off,orph:osIntegrity(data).length})");
+  assert.equal(r.m.length, 1); assert.equal(r.m[0], "MAC-GARDEE");
+  assert.equal(r.t.length, 1); assert.equal(r.t[0], "T2");
+  assert.equal(r.b, 0); assert.equal(r.l, null); assert.equal(r.off, true); assert.equal(r.orph, 0);
+});

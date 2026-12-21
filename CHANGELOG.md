@@ -24,6 +24,8 @@
 - `scripts/console-supprimer-zones.js` (aucune donnée, à coller dans la console) : sauvegarde téléchargée d'abord, confirmation chiffrée,
   suppression des ateliers et zones, liens détachés (actions, observations, relevés), sites et machines conservés,
   contrôle de cohérence avec retour arrière automatique.
+- `scripts/console-supprimer-machines.js` (aucune donnée, à coller dans la console) : retire les machines restées sans zone (ou toutes),
+  avec leurs étiquettes, tournées CIL et pannes TPM ; sauvegarde téléchargée d'abord, confirmation chiffrée, retour arrière.
 
 ## 8.68.1
 
