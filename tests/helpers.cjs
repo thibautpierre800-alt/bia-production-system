@@ -62,6 +62,7 @@ const scripts = [
   "exemple-groupe.js",
   "pilotage-panneau.js",
   "investissements.js",
+  "priorisation.js",
   "confidentiel.js",
   "avancement.js",
   "charge.js",

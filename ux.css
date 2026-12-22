@@ -3357,3 +3357,41 @@ button.t5-time{background:none;border:0;color:inherit;font:inherit;cursor:pointe
   .tp-actions,.modal:has(.tp-sheet) .modal-head{display:none!important}
 }
 .vg-block .row-actions{flex-wrap:wrap;gap:8px}
+
+/* AMCO BIA 8.69 · Prioriser les actions : retour, pastille et matrice gain/difficulté. */
+.pz-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.pz-badge.ok{background:#E4F1E6;color:#1E6B2E;border-color:#9CCBA5}
+.pz-badge.warn{background:#FDF0D8;color:#8A4600;border-color:#E8C27D}
+.pz-badge.bad{background:#FBE5E2;color:#9B1C1C;border-color:#E3A29B}
+.pz-field .pz-live{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pz-page .pz-block{margin-top:18px}
+.pz-page .pz-block h3{margin:0 0 4px}
+.pz-seuil{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0}
+.pz-seuil label{display:grid;gap:4px;font-weight:600}
+.pz-seuil input{min-width:180px}
+.pz-matrix{width:100%;border-collapse:separate;border-spacing:8px;table-layout:fixed;margin-top:8px}
+.pz-matrix th{text-align:left;font-weight:700;vertical-align:top;padding:4px 6px}
+.pz-matrix th small,.pz-table th small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:2px}
+.pz-matrix .pz-corner{width:12%}
+.pz-cell{vertical-align:top;border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;background:var(--surface,#fff);min-height:96px}
+.pz-cell.first{background:#E4F1E6;border-color:#9CCBA5}
+.pz-cell.low-3{background:#F6F2EE}
+.pz-cell-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:13px}
+.pz-cell-h span{color:var(--muted)}
+.pz-none{color:var(--muted);font-size:13px}
+.pz-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pz-chip{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;width:100%;margin-bottom:6px;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+.pz-chips .pz-chip{width:auto;max-width:320px;margin:0}
+.pz-chip:hover,.pz-chip:focus-visible{border-color:var(--orange-ink);outline:2px solid transparent}
+.pz-chip-t{font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pz-miss{color:#8A4600;font-size:12px;font-weight:600}
+.pz-safety{border-left:4px solid #9B1C1C;padding-left:12px}
+.pz-table{width:100%;border-collapse:collapse}
+.pz-table th,.pz-table td{padding:8px 10px;border-bottom:1px solid var(--line,#e3e3e3);text-align:left;vertical-align:top}
+@media (max-width:760px){
+  .pz-matrix,.pz-matrix thead,.pz-matrix tbody,.pz-matrix tr,.pz-matrix th,.pz-matrix td{display:block;width:auto}
+  .pz-matrix thead{display:none}
+  .pz-matrix{border-spacing:0}
+  .pz-matrix td{margin-bottom:8px}
+  .pz-matrix tbody th{margin-top:10px}
+}
