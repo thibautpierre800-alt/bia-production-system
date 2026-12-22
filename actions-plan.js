@@ -453,7 +453,7 @@ function apQuickForm() {
  * reste dans le navigateur de la personne qui importe, et part ensuite par le
  * service de synchronisation comme toute saisie normale. */
 
-const AP_IMPORT_COLUMNS = "titre;site;atelier;pilote;priorite;famille;statut;echeance;description";
+const AP_IMPORT_COLUMNS = "titre;site;atelier;pilote;priorite;famille;statut;echeance;description;cout;gain_an;difficulte;fiabilite";
 
 function apImportParseDate(s) {
   s = String(s || "").trim();
@@ -486,12 +486,163 @@ function apImportTemplate() {
 function apImportReport(summary, issues) {
   modal("Import du plan d’actions", `<p>${esc(summary)}</p>${issues.length ? `<ul class="pm-todo">${issues.slice(0, 50).map((x) => `<li><div><span>${esc(x)}</span></div></li>`).join("")}</ul>${issues.length > 50 ? `<p class="hint">${issues.length - 50} autre${issues.length - 50 > 1 ? "s" : ""} remarque${issues.length - 50 > 1 ? "s" : ""} non affichée${issues.length - 50 > 1 ? "s" : ""}.</p>` : ""}` : ""}<div class="form-actions"><button type="button" class="btn" data-close-modal>Fermer</button></div>`);
 }
+/* ---------- Lecture d'un tableau collé ----------
+ * Accepte l'export « Copier pour Excel » des plans de site (tabulation, champs entre guillemets, retours à la ligne
+ * dans une cellule) comme un CSV à point-virgule ou à virgule. */
+function apImportTable(text) {
+  const src = String(text || "").replace(/^\uFEFF/, "");
+  const first = src.split(/\r?\n/)[0] || "";
+  const best = ["\t", ";", ","].map((ch) => [ch, first.split(ch).length - 1]).sort((a, b) => b[1] - a[1])[0];
+  const delim = best[1] > 0 ? best[0] : ";";
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+      else cell += c;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  row.push(cell); rows.push(row);
+  return rows.filter((r) => r.some((x) => String(x).trim()));
+}
+function apImportKey(h) {
+  return mdFold(h).trim().replace(/[\s\-.°\/]+/g, "_").replace(/[^a-z_]/g, "").replace(/^_+|_+$/g, "");
+}
+function apImportNumber(s) {
+  const v = String(s ?? "").trim().replace(/[\s\u00a0€]/g, "").replace(",", ".");
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+function apImportPriority(raw) {
+  const f = mdFold(raw).trim().replace(/[^a-z0-9]/g, "");
+  if (["p1", "1", "critique"].includes(f)) return { value: "Critique" };
+  if (["p2", "2", "haute"].includes(f)) return { value: "Haute" };
+  if (["p3", "3", "normale"].includes(f)) return { value: "Normale" };
+  if (["p4", "4", "basse"].includes(f)) return { value: "Normale", note: `priorité « ${raw} » ramenée à Normale (l’application a trois niveaux, P1 à P3)` };
+  return { value: "Normale", note: `priorité « ${raw} » inconnue — mise à Normale` };
+}
+/* Familles d'un plan de site rangées dans celles de l'application (le dernier mot reconnu l'emporte :
+ * « Performance / maintenance » donne Maintenance). « Sécurité » n'est jamais déduite d'un autre mot, mais si le mot
+ * figure dans le libellé la famille est Sécurité : mieux vaut classer en sécurité à tort qu'en perdre une. */
+const AP_IMPORT_FAMILY_WORDS = {
+  qualite: "Qualité", production: "Production", performance: "Production", trs: "Production", flux: "Flux", logistique: "Flux",
+  maintenance: "Maintenance", standard: "Standard", standards: "Standard", "5s": "Standard", ergonomie: "Standard",
+  management: "Autre", ac: "Autre", autre: "Autre",
+};
+function apImportFamily(raw) {
+  const exact = apImportMatch(raw, SIGNAL_TYPES);
+  if (exact) return { value: exact };
+  const words = mdFold(raw).split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.includes("securite")) return { value: "Sécurité", note: `famille « ${raw} » contient « sécurité » : rangée en Sécurité` };
+  for (const w of words.slice().reverse()) if (AP_IMPORT_FAMILY_WORDS[w]) return { value: AP_IMPORT_FAMILY_WORDS[w], note: `famille « ${raw} » rangée en « ${AP_IMPORT_FAMILY_WORDS[w]} » (à corriger au besoin)` };
+  return { value: null, note: `famille « ${raw} » inconnue — laissée vide` };
+}
+const AP_IMPORT_ALIASES = {
+  title: ["titre", "title", "action", "sujet"], site: ["site"], workshop: ["atelier", "workshop"],
+  owner: ["pilote", "responsable", "owner"], priority: ["priorite", "priority"], category: ["famille", "category"],
+  status: ["statut", "status", "etat"], due: ["echeance", "due_date", "date"], description: ["description", "contexte"],
+  ref: ["n", "no", "numero", "num", "ref", "reference", "id"], proposal: ["action_proposee", "proposition", "solution"],
+  proof: ["commentaire_preuve", "commentaire", "preuve"], chiffre: ["chiffre"], link: ["lien", "link"],
+  cost: ["cout", "cost", "montant"], gain: ["gain_an", "gain", "gain_annuel"], diff: ["difficulte", "difficulty"],
+  basis: ["fiabilite", "fiabilite_du_gain", "base_du_gain"], hours: ["heures_an", "heures_gagnees", "heures"],
+};
+
+/* Transforme le texte collé en actions à créer et en remarques. Sans effet de bord : testable seul. */
+function apImportBuild(text, pickedSite) {
+  const table = apImportTable(text);
+  if (table.length < 2) return { error: "Les en-têtes et au moins une action." };
+  const head = table[0].map(apImportKey);
+  const ix = {};
+  Object.entries(AP_IMPORT_ALIASES).forEach(([k, names]) => { ix[k] = head.findIndex((h) => names.includes(h)); });
+  if (ix.title < 0) return { error: "Il faut une colonne « titre » (ou « sujet »)." };
+  if (ix.owner < 0) return { error: "Il faut une colonne « pilote »." };
+  if (ix.site < 0 && !pickedSite && state.site === "group") return { error: "Choisis le site de ces actions (le fichier n’a pas de colonne « site »)." };
+  const toAdd = [], issues = [], seen = new Set();
+  const note = (msg) => { if (!seen.has(msg)) { seen.add(msg); issues.push(msg); } };
+  table.slice(1).forEach((c, i) => {
+    const n = i + 2, g = (k) => (ix[k] >= 0 ? String(c[ix[k]] ?? "").trim() : "");
+    const title = g("title"), owner = g("owner");
+    if (!title || !owner) return issues.push(`Ligne ${n} : titre ou pilote manquant — ignorée.`);
+    const siteName = g("site");
+    let siteId;
+    if (siteName) {
+      const s = apImportSite(siteName);
+      if (!s) return issues.push(`Ligne ${n} : site « ${siteName} » introuvable — ignorée.`);
+      siteId = s.id;
+    } else siteId = pickedSite || (state.site !== "group" ? state.site : null);
+    if (!siteId) return issues.push(`Ligne ${n} : site manquant — ignorée.`);
+    if (!allowedSite(siteId, true)) return issues.push(`Ligne ${n} : site « ${siteName || getSiteName(siteId)} » hors de ton périmètre — ignorée.`);
+    let workshopId = null;
+    const wsName = g("workshop");
+    if (wsName) {
+      const w = apImportWorkshop(wsName, siteId);
+      if (!w) issues.push(`Ligne ${n} : atelier « ${wsName} » introuvable pour ce site — importée sans atelier.`);
+      else workshopId = w.id;
+    }
+    let priority = "Normale";
+    const prioRaw = g("priority");
+    if (prioRaw) { const p = apImportPriority(prioRaw); priority = p.value; if (p.note) note(`Ligne ${n} : ${p.note}.`); }
+    let status = "Ouverte";
+    const statusRaw = g("status");
+    if (statusRaw && mdFold(statusRaw).trim() !== "a arbitrer") {
+      const m = apImportMatch(statusRaw, ACTION_STATES);
+      if (!m) issues.push(`Ligne ${n} : statut « ${statusRaw} » inconnu — mis à Ouverte.`);
+      status = m || "Ouverte";
+    }
+    let category = null;
+    const catRaw = g("category");
+    if (catRaw) { const f = apImportFamily(catRaw); category = f.value; if (f.note) note(`Famille : ${f.note.replace(/^famille /, "")}.`); }
+    const dueRaw = g("due"), due = apImportParseDate(dueRaw);
+    if (due === undefined) issues.push(`Ligne ${n} : date « ${dueRaw} » invalide — laissée vide.`);
+    const dueDate = due || null, nowAt = now();
+    const text = [g("ref") && `Réf. ${g("ref")}`, g("description"), g("proposal") && `Action proposée : ${g("proposal")}`,
+      g("proof") && `Commentaire / preuve : ${g("proof")}`, g("chiffre") && `Chiffre : ${g("chiffre")}`, g("link") && `Lien : ${g("link")}`].filter(Boolean).join("\n");
+    const payload = {
+      site_id: siteId, workshop_id: workshopId, title, owner,
+      due_date: dueDate, due_date_initial: dueDate, priority, status,
+      progress: status === "Clôturée" ? 100 : status === "À vérifier" ? 90 : status === "En cours" ? 50 : 0,
+      closed_at: status === "Clôturée" ? (dueDate || today()) : null,
+      description: text, category, origin_type: "Import", origin_id: null, observation_id: null,
+      effectiveness: null, verified_by: null, verified_at: null, updates: [], reschedules: [],
+      hold_reason: status === "Standby" ? "Importée en Standby" : "",
+      created_at: nowAt, updated_at: nowAt,
+    };
+    /* Priorisation : tout est facultatif, rien n'est deviné. */
+    const num = (k, label) => { const raw = g(k), v = apImportNumber(raw); if (Number.isNaN(v)) { issues.push(`Ligne ${n} : ${label} « ${raw} » invalide — ignoré.`); return null; } return v; };
+    const cost = num("cost", "coût");
+    if (cost !== null) payload.amount = cost;
+    const gainRaw = g("gain"), gainKey = mdFold(gainRaw).replace(/[^a-z]/g, "");
+    if (["nc", "nonchiffrable", "nonchiffre", "na"].includes(gainKey)) payload.prio_nochiffre = true;
+    else { const gain = num("gain", "gain"); if (gain) payload.prio_gain = gain; }
+    const hours = num("hours", "heures");
+    if (hours) payload.prio_hours = hours;
+    const diffRaw = g("diff");
+    if (diffRaw) {
+      const d = { facile: 1, "1": 1, moyenne: 2, "2": 2, difficile: 3, "3": 3 }[mdFold(diffRaw).trim()];
+      if (d) payload.prio_diff = d; else issues.push(`Ligne ${n} : difficulté « ${diffRaw} » inconnue (facile, moyenne ou difficile) — ignorée.`);
+    }
+    const basisRaw = g("basis");
+    if (basisRaw) {
+      const b = { mesure: "Mesuré", calcule: "Calculé", hypothese: "Hypothèse" }[mdFold(basisRaw).trim()];
+      if (b) payload.prio_basis = b; else issues.push(`Ligne ${n} : fiabilité « ${basisRaw} » inconnue (mesuré, calculé ou hypothèse) — ignorée.`);
+    }
+    toAdd.push(payload);
+  });
+  return { toAdd, issues };
+}
+
 function apImportForm() {
   if (role().readonly) return;
   modal("Importer des actions", `<form id="apImportForm" class="jn-form">
-    <p class="hint">Colle les lignes depuis un tableur (Excel, LibreOffice…), ou choisis un fichier. Reste entièrement dans ton navigateur : rien n’est envoyé ailleurs qu’à l’application. Première ligne = en-têtes, dans cet ordre (le site et l’atelier doivent déjà exister dans Paramètres) :</p>
+    <p class="hint">Colle les lignes depuis un tableur (Excel, LibreOffice…) ou l’export « Copier pour Excel » d’un plan de site, ou choisis un fichier. Reste entièrement dans ton navigateur : rien n’est envoyé ailleurs qu’à l’application. Première ligne = en-têtes (le site et l’atelier doivent déjà exister dans Paramètres) :</p>
     <p class="nc-cols"><code>${AP_IMPORT_COLUMNS}</code></p>
-    <p class="hint">Seuls « titre » et « pilote » sont obligatoires. Priorité : Critique, Haute ou Normale. Statut : Ouverte, En cours, Standby, À vérifier ou Clôturée (vide = Ouverte). Date au format AAAA-MM-JJ ou JJ/MM/AAAA.</p>
+    <p class="hint">Seuls « titre » (ou « sujet ») et « pilote » sont obligatoires. Priorité : Critique, Haute, Normale ou P1 à P3 (P4 devient Normale). Statut : Ouverte, En cours, Standby, À vérifier ou Clôturée (« À arbitrer » ou vide = Ouverte). Date au format AAAA-MM-JJ ou JJ/MM/AAAA. Colonnes en plus acceptées : n°, action proposée, commentaire / preuve, chiffre, lien. Pour prioriser : cout, gain_an (ou « nc » si non chiffrable), heures_an, difficulte (facile, moyenne, difficile), fiabilite (mesuré, calculé, hypothèse).</p>
+    <label class="field">Site des actions (si le fichier n’a pas de colonne « site »)<select id="apImportSite">${state.site === "group" ? '<option value="">— choisir —</option>' : ""}${OPERATIONAL_SITES.filter((x) => allowedSite(x.id, true)).map((x) => `<option value="${esc(x.id)}"${x.id === state.site ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     <label class="field">Données<textarea id="apImportCsv" rows="8" placeholder="Changer le guide usé;Marzin;Débit;Yannick;Haute;Sécurité;Ouverte;2026-12-15;Guide fissuré, remplacement commandé"></textarea></label>
     <label class="field">Ou un fichier CSV<input id="apImportFile" type="file" accept=".csv,text/csv,text/plain"></label>
     <div class="form-actions"><button class="btn jn-big">Importer</button><button type="button" class="btn ghost" data-ap-import-template>Modèle vierge (.csv)</button><button type="button" class="btn ghost" data-close-modal>Annuler</button></div></form>`);
@@ -499,58 +650,9 @@ function apImportForm() {
   $("modalContent").querySelector("[data-ap-import-template]").onclick = apImportTemplate;
   $("apImportForm").onsubmit = (e) => {
     e.preventDefault();
-    const lines = $("apImportCsv").value.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
-    if (lines.length < 2) return toast("Les en-têtes et au moins une action.");
-    const sep = lines[0].includes(";") ? ";" : ",";
-    const head = lines[0].split(sep).map((h) => mdFold(h).trim().replace(/[\s\-.°]+/g, "_").replace(/[^a-z_]/g, ""));
-    const col = (names) => head.findIndex((h) => names.includes(h));
-    const ix = { title: col(["titre", "title", "action"]), site: col(["site"]), workshop: col(["atelier", "workshop"]), owner: col(["pilote", "responsable", "owner"]), priority: col(["priorite", "priority"]), category: col(["famille", "category"]), status: col(["statut", "status"]), due: col(["echeance", "due_date", "date"]), description: col(["description", "contexte"]) };
-    if (ix.title < 0) return toast("Il faut une colonne « titre ».");
-    if (ix.owner < 0) return toast("Il faut une colonne « pilote ».");
-    const rows = lines.slice(1).map((l) => l.split(sep));
-    const toAdd = [], issues = [];
-    rows.forEach((c, i) => {
-      const n = i + 2, g = (k) => (ix[k] >= 0 ? String(c[ix[k]] ?? "").trim() : "");
-      const title = g("title"), owner = g("owner");
-      if (!title || !owner) return issues.push(`Ligne ${n} : titre ou pilote manquant — ignorée.`);
-      const siteName = g("site");
-      let siteId;
-      if (siteName) {
-        const s = apImportSite(siteName);
-        if (!s) return issues.push(`Ligne ${n} : site « ${siteName} » introuvable — ignorée.`);
-        siteId = s.id;
-      } else siteId = state.site !== "group" ? state.site : OPERATIONAL_SITES[0]?.id;
-      if (!allowedSite(siteId, true)) return issues.push(`Ligne ${n} : site « ${siteName || getSiteName(siteId)} » hors de ton périmètre — ignorée.`);
-      let workshopId = null;
-      const wsName = g("workshop");
-      if (wsName) {
-        const w = apImportWorkshop(wsName, siteId);
-        if (!w) issues.push(`Ligne ${n} : atelier « ${wsName} » introuvable pour ce site — importée sans atelier.`);
-        else workshopId = w.id;
-      }
-      let priority = "Normale";
-      const prioRaw = g("priority");
-      if (prioRaw) { const m = apImportMatch(prioRaw, ["Critique", "Haute", "Normale"]); if (!m) issues.push(`Ligne ${n} : priorité « ${prioRaw} » inconnue — mise à Normale.`); priority = m || "Normale"; }
-      let status = "Ouverte";
-      const statusRaw = g("status");
-      if (statusRaw) { const m = apImportMatch(statusRaw, ACTION_STATES); if (!m) issues.push(`Ligne ${n} : statut « ${statusRaw} » inconnu — mis à Ouverte.`); status = m || "Ouverte"; }
-      let category = null;
-      const catRaw = g("category");
-      if (catRaw) { const m = apImportMatch(catRaw, SIGNAL_TYPES); if (!m) issues.push(`Ligne ${n} : famille « ${catRaw} » inconnue — laissée vide.`); category = m; }
-      const dueRaw = g("due"), due = apImportParseDate(dueRaw);
-      if (due === undefined) issues.push(`Ligne ${n} : date « ${dueRaw} » invalide — laissée vide.`);
-      const dueDate = due || null, nowAt = now();
-      toAdd.push({
-        site_id: siteId, workshop_id: workshopId, title, owner,
-        due_date: dueDate, due_date_initial: dueDate, priority, status,
-        progress: status === "Clôturée" ? 100 : status === "À vérifier" ? 90 : status === "En cours" ? 50 : 0,
-        closed_at: status === "Clôturée" ? (dueDate || today()) : null,
-        description: g("description"), category, origin_type: "Import", origin_id: null, observation_id: null,
-        effectiveness: null, verified_by: null, verified_at: null, updates: [], reschedules: [],
-        hold_reason: status === "Standby" ? "Importée en Standby" : "",
-        created_at: nowAt, updated_at: nowAt,
-      });
-    });
+    const built = apImportBuild($("apImportCsv").value, $("apImportSite") ? $("apImportSite").value : "");
+    if (built.error) return toast(built.error);
+    const { toAdd, issues } = built;
     if (!toAdd.length) return apImportReport("Rien d’importé.", issues);
     if (!commitData(() => { toAdd.forEach((payload) => { const id = nextId("A", data.actions), a = { id, ...payload }; data.actions.unshift(a); recordHistory(a, a.status, "Importée"); }); })) return;
     closeModal(); state.view = "actions"; state.actionView = "todo"; state.actionFilter = "all"; render();

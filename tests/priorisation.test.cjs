@@ -137,6 +137,6 @@ test("Lecture seule : le profil DG voit le résultat mais ne peut ni saisir ni r
 test("Priorités : sans aucune estimation, l'écran guide au lieu de rester vide", (t) => {
   const a = app(t);
   a.run('data=vgEmpty(null);data.actions=[{id:"T-1",site_id:"marzin",title:"Une action",owner:"X",due_date:"2027-03-01",status:"Ouverte",priority:"Normale",created_at:"2026-12-01T08:00:00.000Z"}];state.role="lean";state.site="group";state.view="actions";state.actionView="prio";render()');
-  assert.match(a.q(".pz-page").textContent, /Aucune action n’a encore un gain et une difficulté/);
+  assert.match(a.q(".pz-page").textContent, /Aucune action n’a encore une difficulté et un gain/);
   assert.ok(a.q('.pz-block [data-ap-open="T-1"]'), "elle est proposée à compléter");
 });
