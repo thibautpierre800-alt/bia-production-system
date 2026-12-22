@@ -1,5 +1,28 @@
 # Changelog
 
+## 8.69.1
+
+### Importer les plans de site tels qu'ils sont, et ne plus présenter une hypothèse comme un ROI
+
+- Cause : l'import du plan d'actions ne lisait ni l'export « Copier pour Excel » des plans de site (tabulation, guillemets,
+  retours à la ligne), ni leurs colonnes (« Sujet », « État », « Action proposée »…), et il aurait ramené les priorités P1
+  à Normale. Les actions de sécurité des plans importés auraient perdu leur priorité.
+- L'import lit maintenant la tabulation, le point-virgule et la virgule, les champs entre guillemets et les retours à la ligne dans une cellule.
+- Colonnes reconnues en plus : sujet, état, n°, action proposée, commentaire / preuve, chiffre, lien (rangés dans la description, rien n'est perdu).
+- Priorités P1 à P3 = Critique, Haute, Normale ; P4 devient Normale et l'import l'annonce. « À arbitrer » = Ouverte.
+- Familles d'un plan de site rangées dans celles de l'application, et annoncées dans le compte rendu d'import ; un libellé qui contient
+  « sécurité » reste en Sécurité.
+- Le site n'est plus choisi en silence : sans colonne « site », un sélecteur permet de le choisir (obligatoire depuis la vue Groupe).
+- Colonnes facultatives de priorisation : cout, gain_an (ou « nc » si non chiffrable), heures_an, difficulte, fiabilite. Une valeur invalide est
+  signalée et ignorée, rien n'est inventé.
+- Priorisation : fiabilité du gain (Mesuré, Calculé, Hypothèse). Tant que le gain n'est ni mesuré ni calculé, la pastille porte « indicatif »
+  (contour pointillé) : un ordre de grandeur n'est pas un ROI.
+- Priorisation : « gain non chiffrable » pour les actions sans gain en euros (sécurité, qualité, visibilité). Elles ne sont plus réclamées
+  dans « À compléter » et se rangent dans une ligne propre de la matrice, par difficulté.
+- Priorisation : gain en heures gagnées par an, valorisé au taux horaire du site. Les taux se saisissent dans Plan d'actions › Priorités ;
+  aucun taux n'est écrit dans le code, et un site ne prend jamais le taux d'un autre.
+- Tests : `tests/import-plans.test.cjs` (11 tests), `tests/priorisation.test.cjs` (9 tests).
+
 ## 8.69.0
 
 ### Prioriser les actions : retour sur investissement et matrice gain/difficulté

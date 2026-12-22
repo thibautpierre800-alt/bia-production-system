@@ -3395,3 +3395,7 @@ button.t5-time{background:none;border:0;color:inherit;font:inherit;cursor:pointe
   .pz-matrix td{margin-bottom:8px}
   .pz-matrix tbody th{margin-top:10px}
 }
+.pz-badge.soft{border-style:dashed;font-weight:500}
+.pz-rates{margin-top:18px}
+.pz-rates summary{cursor:pointer;font-weight:600}
+.pz-matrix .pz-cell.nc-1,.pz-matrix .pz-cell.nc-2,.pz-matrix .pz-cell.nc-3{background:#F1F3F6}
