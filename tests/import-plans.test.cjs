@@ -37,7 +37,7 @@ test("Import : l'export « Copier pour Excel » d'un plan de site (tabulation, g
   assert.equal(s.p, "Critique", "P1 devient Critique");
   assert.equal(s.c, "Sécurité");
   assert.equal(s.s, "Ouverte", "« À arbitrer » devient Ouverte");
-  assert.match(s.d, /Réf\. S-1/);
+  assert.equal(JSON.parse(a.run('JSON.stringify(data.actions.map(x=>x.ref))')).includes("S-1"), true, "le N° est gardé dans son champ");
   assert.match(s.d, /Action proposée : Faire A\nPuis B/, "le retour à la ligne dans la cellule est gardé");
   assert.match(s.d, /Commentaire \/ preuve : Preuve vue sur place/);
   assert.equal(r.find((x) => x.t === "Sujet de maintenance").p, "Haute", "P2 devient Haute");
