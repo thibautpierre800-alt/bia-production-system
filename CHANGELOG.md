@@ -1,5 +1,23 @@
 # Changelog
 
+## 8.70.0
+
+### Importer les plans de site en une fois, sans les remettre d'équerre à la main
+
+- Cause : l'AMCO n'avait ni champ pour le N° d'une action, ni pour la machine ou la zone, ni pour le chiffre ; l'échéance ne
+  lisait que des dates ; un pilote ne pouvait être qu'un nom. Après import d'un plan de site, tout cela était noyé dans la
+  description, aucune échéance en semaine n'était lue et « A + B » comptait comme un pilote à part.
+- Nouveaux champs de l'action : N° (`ref`), machine ou zone (`zone`), chiffre (`figure`), en appui (`support`), pilote d'origine, échéance d'origine. Ils
+  s'affichent dans la ligne (N°, zone), dans un bloc « plan d'origine » de la fiche, et se cherchent comme le reste.
+- Nouveau regroupement « Machine / zone » dans le plan d'actions. « Mes actions » inclut les actions où l'on est en appui.
+- Échéance : une date, un numéro de semaine (S48, S47-S50, S3 (janv. 2027)) ou « 1er déc. » sont lus. Une semaine devient le
+  vendredi de la semaine ISO. Le texte libre (« 6 mois », « à définir », « attente retour… ») ne devient jamais une date :
+  il reste sur la fiche. L'import annonce ce qu'il a converti.
+- Pilote : « A + B », « A, B », « A / B », « A (proposé), avec C » : le premier nom pilote, les autres sont en appui, le texte
+  d'origine est gardé. L'import l'annonce.
+- Colonnes d'import ajoutées : zone (ou machine, groupe, poste), ref/n°, chiffre. Le N° et le chiffre ne sont plus recopiés dans la description.
+- Aucune donnée de site dans le dépôt : les tests utilisent des lignes inventées.
+
 ## 8.69.1
 
 ### Importer les plans de site tels qu'ils sont, et ne plus présenter une hypothèse comme un ROI

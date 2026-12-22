@@ -3399,3 +3399,9 @@ button.t5-time{background:none;border:0;color:inherit;font:inherit;cursor:pointe
 .pz-rates{margin-top:18px}
 .pz-rates summary{cursor:pointer;font-weight:600}
 .pz-matrix .pz-cell.nc-1,.pz-matrix .pz-cell.nc-2,.pz-matrix .pz-cell.nc-3{background:#F1F3F6}
+
+/* 8.70.0 : plan d'origine sur la fiche action (N°, machine ou zone, chiffre, appui, échéance d'origine) */
+.ap-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;margin:8px 0 10px;padding:8px 10px;border:1px solid var(--line,#d9dde3);border-radius:8px;background:var(--soft,#f6f7f9)}
+.ap-plan div{min-width:0}
+.ap-plan dt{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.ap-plan dd{margin:0;font-size:.92rem;overflow-wrap:anywhere}

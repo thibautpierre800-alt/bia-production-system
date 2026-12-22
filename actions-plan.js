@@ -122,7 +122,7 @@ function apRow(a, compact = false) {
   const origin = `${a.origin_type || "Manuel"}${a.origin_id ? " " + a.origin_id : ""}`;
   return `<button type="button" class="ap-row${compact ? " compact" : ""}" data-search-row data-ap-open="${esc(a.id)}" aria-label="${esc(`${a.title}, ${a.owner || "À désigner"}, ${due.label}, ${a.status}`)}">
     <span class="ap-row-main"><span class="ap-row-top"><span class="ap-prio p${p}">P${p}</span><span class="ap-title">${esc(a.title)}</span></span>
-    <span class="ap-meta">${esc(a.id)} · ${esc(getSiteName(a.site_id))} · ${esc(actionFamily(a))} · ${esc(origin)}</span>
+    <span class="ap-meta">${a.ref ? `<b>${esc(a.ref)}</b> · ` : ""}${esc(a.id)} · ${esc(getSiteName(a.site_id))}${a.zone ? ` · ${esc(a.zone)}` : ""} · ${esc(actionFamily(a))} · ${esc(origin)}</span>
     ${u && !compact ? `<span class="ap-news"><b>Dernier point</b> (${apAgo(u.at)}) : ${esc(u.text)}</span>` : ""}
     ${warn.length ? `<span class="ap-warns">${warn.map((w) => `<span class="ap-warn">${esc(w)}</span>`).join("")}</span>` : ""}</span>
     <span class="ap-row-side"><span class="ap-due ${due.cls}">${esc(due.label)}</span>${a.status === "Clôturée" ? "" : pill(a.status, actionTone(a))}<span class="ap-owner">${esc(a.owner || "À désigner")}</span></span>
@@ -162,7 +162,7 @@ function renderActions() {
     readonly = role().readonly,
     view = ["todo", "status", "board", "prio"].includes(state.actionView) ? state.actionView : "todo",
     filter = AP_FILTERS.some(([k]) => k === state.actionFilter) ? state.actionFilter : "all",
-    group = ["due", "owner", "family", "site"].includes(state.actionGroup) ? state.actionGroup : "due",
+    group = ["due", "owner", "family", "site", "zone"].includes(state.actionGroup) ? state.actionGroup : "due",
     queue = apReviewQueue(all);
   const short = { all: "Toutes", late: "En retard", week: "Cette semaine", verify: "À vérifier", safety: "Sécurité", stale: "Sans nouvelle", standby: "Standby" };
   const counters = ["all", "late", "week", "verify", "safety", "stale", "standby"].map((k) => {
@@ -198,7 +198,7 @@ function renderActions() {
         ["Clôturées récemment", "30 derniers jours.", (a) => a.status === "Clôturée", "done"],
       ].map(([title, hint, test, tone]) => ({ title, hint, tone, list: rows.filter(test) }));
     } else {
-      const key = group === "owner" ? (a) => a.owner || "À désigner" : group === "family" ? actionFamily : (a) => getSiteName(a.site_id);
+      const key = group === "owner" ? (a) => a.owner || "À désigner" : group === "family" ? actionFamily : group === "zone" ? (a) => a.zone || "Non classée" : (a) => getSiteName(a.site_id);
       const keys = [...new Set(rows.filter(isOpenAction).map(key))].sort((x, y) => (x === "À désigner" || x === "Non classée") - (y === "À désigner" || y === "Non classée") || x.localeCompare(y, "fr"));
       sections = keys.map((k) => ({ title: k, hint: "", tone: "", list: rows.filter((a) => isOpenAction(a) && key(a) === k) }));
     }
@@ -208,7 +208,7 @@ function renderActions() {
   const buttons = readonly ? "" : `<div class="ap-head-actions">${queue.length ? '<button type="button" class="btn secondary" data-ap-review>Faire le point</button>' : ""}<button type="button" class="btn secondary" data-ap-import>Importer</button><button type="button" class="btn" data-ap-quick>+ Action</button></div>`;
   const me = apMe(), ownerPick = `<label class="ap-owner-pick"><span class="ap-sr">Pilote</span><select data-action-owner-filter aria-label="Pilote"><option value="all">Tous pilotes</option>${me ? `<option value="me" ${state.actionOwner === "me" ? "selected" : ""}>Mes actions</option>` : ""}${owners.map((o) => `<option value="${esc(o)}" ${state.actionOwner === o ? "selected" : ""}>${esc(o)}</option>`).join("")}<option value="none" ${state.actionOwner === "none" ? "selected" : ""}>À désigner</option></select></label>`;
   const more = view === "board" ? "" : `<details class="ap-more"${state.apMoreOpen ? " open" : ""}><summary>Filtres</summary><div class="ap-more-body">
-      ${view === "todo" ? `<label class="inline-filter">Regrouper par <select data-action-group>${[["due", "Échéance"], ["owner", "Pilote"], ["family", "Famille"], ["site", "Site"]].map(([v, l]) => `<option value="${v}" ${group === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      ${view === "todo" ? `<label class="inline-filter">Regrouper par <select data-action-group>${[["due", "Échéance"], ["owner", "Pilote"], ["family", "Famille"], ["zone", "Machine / zone"], ["site", "Site"]].map(([v, l]) => `<option value="${v}" ${group === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
       ${readonly ? "" : apMeSelect()}
       <button type="button" class="chip" data-ap-ics-view title="Fichier agenda des échéances affichées, avec rappel la veille">Ajouter à l’agenda (.ics)</button>
       ${listSearch("Rechercher une action")}</div></details>`;
@@ -342,6 +342,10 @@ function apDueChips(attr) {
     .map(([label, d]) => `<button type="button" class="chip" ${attr}="${d}">${label} (${shortDate(d).slice(0, 5)})</button>`).join("");
 }
 
+function apPlanBlock(a) {
+  const rows = [["N°", a.ref], ["Machine / zone", a.zone], ["Chiffre", a.figure], ["Avec", a.support], ["Pilote d’origine", a.owner_raw && a.owner_raw !== a.owner ? a.owner_raw : ""], ["Échéance d’origine", a.due_text]].filter(([, v]) => v);
+  return rows.length ? `<dl class="ap-plan">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
+}
 function apOpen(id, ask = "") {
   const a = data.actions.find((x) => x.id === id);
   if (!a || !allowedSite(a.site_id)) return;
@@ -369,6 +373,7 @@ function apOpen(id, ask = "") {
   modal(`${a.id} · Fiche action`, `<div class="ap-fiche">
     <p class="eyebrow">${esc(getSiteName(a.site_id))} · ${esc(actionFamily(a))} · ${esc(a.origin_type || "Manuel")}${a.origin_id ? " " + esc(a.origin_id) : ""}</p>
     <h3 class="ap-fiche-title">${esc(a.title)}</h3>
+    ${apPlanBlock(a)}
     ${a.finding && a.finding !== a.title ? `<p class="hint"><b>Constat :</b> ${esc(a.finding)}</p>` : ""}${a.description ? `<p class="hint">${esc(a.description)}</p>` : ""}
     ${editor}
     <div class="ap-field"><span class="metric-label">Journal</span>${journal.length ? `<ol class="ap-journal">${journal.map((j) => `<li><b>${shortDate(j.at)}</b><span>${esc(j.text)}${j.by ? ` · ${esc(j.by)}` : ""}</span></li>`).join("")}</ol>` : '<p class="hint">Aucun point pour l’instant.</p>'}</div>
@@ -453,7 +458,7 @@ function apQuickForm() {
  * reste dans le navigateur de la personne qui importe, et part ensuite par le
  * service de synchronisation comme toute saisie normale. */
 
-const AP_IMPORT_COLUMNS = "titre;site;atelier;pilote;priorite;famille;statut;echeance;description;cout;gain_an;difficulte;fiabilite";
+const AP_IMPORT_COLUMNS = "titre;site;atelier;zone;ref;pilote;priorite;famille;statut;echeance;description;chiffre;cout;gain_an;difficulte;fiabilite";
 
 function apImportParseDate(s) {
   s = String(s || "").trim();
@@ -461,6 +466,47 @@ function apImportParseDate(s) {
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (m) return `${m[3]}-${m[2]}-${m[1]}`;
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined;
+}
+/* Échéance d'un plan de site : une vraie date, un numéro de semaine (S48, S47-S50, S3 (janv. 2027)) ou « 1er déc. ».
+ * Une semaine devient le vendredi de cette semaine ISO. Tout le reste reste en texte : jamais de date inventée. */
+const AP_MONTHS = { janv: 1, janvier: 1, fevr: 2, fevrier: 2, mars: 3, avr: 4, avril: 4, mai: 5, juin: 6, juil: 7, juillet: 7, aout: 8, sept: 9, septembre: 9, oct: 10, octobre: 10, nov: 11, novembre: 11, dec: 12, decembre: 12 };
+function apIsoFriday(year, week) {
+  const jan4 = new Date(Date.UTC(year, 0, 4)), dow = jan4.getUTCDay() || 7;
+  const monday = new Date(jan4.getTime() + ((week - 1) * 7 - (dow - 1)) * 864e5);
+  return new Date(monday.getTime() + 4 * 864e5).toISOString().slice(0, 10);
+}
+function apImportDue(raw, ref = today()) {
+  const text = String(raw || "").trim();
+  if (!text) return { date: null, text: "", how: "" };
+  const plain = apImportParseDate(text);
+  if (plain) return { date: plain, text: "", how: "" };
+  const refDate = new Date(ref + "T12:00:00Z"), refYear = refDate.getUTCFullYear();
+  const fold = mdFold(text).trim();
+  let m = fold.match(/^s(\d{1,2})(?:\s*[-–a]\s*s?(\d{1,2}))?(?:\s*\((.*)\))?$/);
+  if (m) {
+    const week = +(m[2] || m[1]);
+    if (week < 1 || week > 53) return { date: null, text, how: "" };
+    const yr = (m[3] || "").match(/20\d\d/);
+    let year = yr ? +yr[0] : refYear;
+    if (!yr) { const w0 = Math.ceil(((refDate - new Date(Date.UTC(refYear, 0, 1))) / 864e5 + 1) / 7); if (w0 - week > 26) year += 1; else if (week - w0 > 26) year -= 1; }
+    return { date: apIsoFriday(year, week), text, how: "semaine" };
+  }
+  m = fold.match(/^(\d{1,2})(?:er)?\s+([a-z]+)\.?$/);
+  if (m && AP_MONTHS[m[2]]) {
+    let d = new Date(Date.UTC(refYear, AP_MONTHS[m[2]] - 1, +m[1], 12));
+    if (d - refDate > 183 * 864e5) d = new Date(Date.UTC(refYear - 1, AP_MONTHS[m[2]] - 1, +m[1], 12));
+    else if (refDate - d > 183 * 864e5) d = new Date(Date.UTC(refYear + 1, AP_MONTHS[m[2]] - 1, +m[1], 12));
+    return { date: d.toISOString().slice(0, 10), text, how: "jour" };
+  }
+  return { date: null, text, how: "" };
+}
+/* « A + B », « A (proposé), avec la maintenance » : le premier nom est le pilote, les autres l'appuient. */
+function apImportOwner(raw) {
+  const clean = String(raw || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ");
+  const parts = clean.split(/\s*(?:\+|;|,|\/|\bet\b|\bavec\b)\s*/i).map((x) => x.replace(/^(?:avec|et)\s+/i, "").replace(/\s+en suivi$|\s+en appui$/i, "").replace(/\?+$/, "").trim()).filter(Boolean);
+  const uniq = [...new Set(parts)];
+  if (!uniq.length) return { owner: String(raw || "").trim(), support: "", split: false };
+  return { owner: uniq[0], support: uniq.slice(1).join(", "), split: uniq.length > 1 };
 }
 function apImportMatch(value, list) {
   const f = mdFold(value).trim();
@@ -546,8 +592,8 @@ const AP_IMPORT_ALIASES = {
   title: ["titre", "title", "action", "sujet"], site: ["site"], workshop: ["atelier", "workshop"],
   owner: ["pilote", "responsable", "owner"], priority: ["priorite", "priority"], category: ["famille", "category"],
   status: ["statut", "status", "etat"], due: ["echeance", "due_date", "date"], description: ["description", "contexte"],
-  ref: ["n", "no", "numero", "num", "ref", "reference", "id"], proposal: ["action_proposee", "proposition", "solution"],
-  proof: ["commentaire_preuve", "commentaire", "preuve"], chiffre: ["chiffre"], link: ["lien", "link"],
+  ref: ["n", "no", "numero", "num", "ref", "reference", "id", "n_"], proposal: ["action_proposee", "proposition", "solution"],
+  proof: ["commentaire_preuve", "commentaire", "preuve"], chiffre: ["chiffre"], link: ["lien", "link"], zone: ["zone", "machine", "groupe", "poste"],
   cost: ["cout", "cost", "montant"], gain: ["gain_an", "gain", "gain_annuel"], diff: ["difficulte", "difficulty"],
   basis: ["fiabilite", "fiabilite_du_gain", "base_du_gain"], hours: ["heures_an", "heures_gagnees", "heures"],
 };
@@ -566,8 +612,8 @@ function apImportBuild(text, pickedSite) {
   const note = (msg) => { if (!seen.has(msg)) { seen.add(msg); issues.push(msg); } };
   table.slice(1).forEach((c, i) => {
     const n = i + 2, g = (k) => (ix[k] >= 0 ? String(c[ix[k]] ?? "").trim() : "");
-    const title = g("title"), owner = g("owner");
-    if (!title || !owner) return issues.push(`Ligne ${n} : titre ou pilote manquant — ignorée.`);
+    const title = g("title"), ownerRaw = g("owner");
+    if (!title || !ownerRaw) return issues.push(`Ligne ${n} : titre ou pilote manquant — ignorée.`);
     const siteName = g("site");
     let siteId;
     if (siteName) {
@@ -597,11 +643,15 @@ function apImportBuild(text, pickedSite) {
     let category = null;
     const catRaw = g("category");
     if (catRaw) { const f = apImportFamily(catRaw); category = f.value; if (f.note) note(`Famille : ${f.note.replace(/^famille /, "")}.`); }
-    const dueRaw = g("due"), due = apImportParseDate(dueRaw);
-    if (due === undefined) issues.push(`Ligne ${n} : date « ${dueRaw} » invalide — laissée vide.`);
-    const dueDate = due || null, nowAt = now();
-    const text = [g("ref") && `Réf. ${g("ref")}`, g("description"), g("proposal") && `Action proposée : ${g("proposal")}`,
-      g("proof") && `Commentaire / preuve : ${g("proof")}`, g("chiffre") && `Chiffre : ${g("chiffre")}`, g("link") && `Lien : ${g("link")}`].filter(Boolean).join("\n");
+    const dueRaw = g("due"), due = apImportDue(dueRaw);
+    if (due.how === "semaine") note("Échéances en semaine (S48, S47-S50…) : converties en vendredi de la semaine ISO, l’échéance d’origine reste sur la fiche.");
+    if (due.how === "jour") note("Échéances en toutes lettres (« 1er déc. ») : converties en date.");
+    if (due.text && !due.date) note("Échéances en texte libre (« 6 mois », « à définir »…) : pas de date inventée, le texte reste sur la fiche.");
+    const dueDate = due.date, nowAt = now();
+    const who = apImportOwner(ownerRaw), owner = who.owner;
+    if (who.split) note("Pilotes multiples (« A + B ») : le premier nom devient le pilote, les autres sont notés en appui sur la fiche.");
+    const text = [g("description"), g("proposal") && `Action proposée : ${g("proposal")}`,
+      g("proof") && `Commentaire / preuve : ${g("proof")}`, g("link") && `Lien : ${g("link")}`].filter(Boolean).join("\n");
     const payload = {
       site_id: siteId, workshop_id: workshopId, title, owner,
       due_date: dueDate, due_date_initial: dueDate, priority, status,
@@ -612,6 +662,12 @@ function apImportBuild(text, pickedSite) {
       hold_reason: status === "Standby" ? "Importée en Standby" : "",
       created_at: nowAt, updated_at: nowAt,
     };
+    if (g("ref")) payload.ref = g("ref");
+    if (g("zone")) payload.zone = g("zone");
+    if (g("chiffre")) payload.figure = g("chiffre");
+    if (who.support) payload.support = who.support;
+    if (who.split || /\(|\?/.test(ownerRaw)) payload.owner_raw = ownerRaw;
+    if (due.text) payload.due_text = due.text;
     /* Priorisation : tout est facultatif, rien n'est deviné. */
     const num = (k, label) => { const raw = g(k), v = apImportNumber(raw); if (Number.isNaN(v)) { issues.push(`Ligne ${n} : ${label} « ${raw} » invalide — ignoré.`); return null; } return v; };
     const cost = num("cost", "coût");
@@ -834,7 +890,7 @@ function apMe() { try { return localStorage.getItem(AP_ME_KEY) || ""; } catch { 
 function apSetMe(name) { try { name ? localStorage.setItem(AP_ME_KEY, name) : localStorage.removeItem(AP_ME_KEY); } catch {} }
 function apIsMine(a, me = apMe()) {
   if (!me || !a.owner) return false;
-  return a.owner === me || a.owner.startsWith(me + " ·") || me.startsWith(a.owner + " ·");
+  return a.owner === me || a.owner.startsWith(me + " ·") || me.startsWith(a.owner + " ·") || (a.support || "").split(/\s*,\s*/).includes(me);
 }
 function apWeekKey() { return Math.floor(new Date(today() + "T12:00:00").getTime() / 6048e5); }
 
