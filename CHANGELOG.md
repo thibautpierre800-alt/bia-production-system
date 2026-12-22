@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.71.0
+
+### Annuler une action sans la supprimer, et corriger le plan d'origine à la main
+
+- Cause : le plan d'actions n'avait ni statut « annulée » ni bouton de suppression. Clôturer exigeait une preuve d'efficacité,
+  absurde pour une action abandonnée, et le contournement (Standby) laissait la ligne dans les listes.
+- Fiche action › « Annuler l'action » : un motif obligatoire, l'action sort des listes, des retards et des compteurs, mais reste
+  dans la sauvegarde (archivée) avec le motif, la date et l'auteur, et une ligne dans son historique.
+- Bouton « Annulées (N) » dans l'en-tête du plan : la liste avec les motifs, et « Rétablir » en un clic.
+- Fiche action › « Modifier N°, machine / zone, chiffre, avec » : les champs ajoutés en 8.70.0 se corrigent à la main ; un champ vidé est retiré.
+- La charge par pilote de la journée ne compte plus les actions annulées.
+- Lecture seule : ni annulation ni modification. Aucune donnée de site dans les tests.
+
 ## 8.70.0
 
 ### Importer les plans de site en une fois, sans les remettre d'équerre à la main
