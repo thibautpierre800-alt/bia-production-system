@@ -160,7 +160,7 @@ function renderActions() {
   const all = scoped(data.actions),
     base = apScopeRows(all),
     readonly = role().readonly,
-    view = ["todo", "status", "board"].includes(state.actionView) ? state.actionView : "todo",
+    view = ["todo", "status", "board", "prio"].includes(state.actionView) ? state.actionView : "todo",
     filter = AP_FILTERS.some(([k]) => k === state.actionFilter) ? state.actionFilter : "all",
     group = ["due", "owner", "family", "site"].includes(state.actionGroup) ? state.actionGroup : "due",
     queue = apReviewQueue(all);
@@ -178,6 +178,7 @@ function renderActions() {
   const rows = base.filter((a) => apMatches(filter, a) || (filter === "all" && a.status === "Clôturée" && !a.archived_at && -daysUntil(apDay(a.closed_at || a.verified_at || a.updated_at)) <= 30)).sort((x, y) => apRank(x) - apRank(y));
   let body;
   if (view === "board") body = apBoard(all);
+  else if (view === "prio") body = typeof pzPage === "function" ? pzPage(all, base) : "";
   else if (view === "status") {
     body = `<div class="ap-kanban">${ACTION_STATES.map((st) => {
       const list = rows.filter((a) => a.status === st);
@@ -213,9 +214,9 @@ function renderActions() {
       ${listSearch("Rechercher une action")}</div></details>`;
   return `<div class="ap-page">${pageHead("Plan d’actions", "Plan d’actions", "Les actions des Gemba, signaux, audits et A3, au même endroit.", buttons)}
     <div class="ap-toolbar">
-      <div class="filters" role="group" aria-label="Vue">${[["todo", "À traiter"], ["status", "Par statut"], ["board", "Panneau"]].map(([id, label]) => `<button type="button" class="chip ${view === id ? "active" : ""}" data-action-view="${id}" aria-pressed="${view === id}">${label}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Vue">${[["todo", "À traiter"], ["status", "Par statut"], ["prio", "Priorités"], ["board", "Panneau"]].map(([id, label]) => `<button type="button" class="chip ${view === id ? "active" : ""}" data-action-view="${id}" aria-pressed="${view === id}">${label}</button>`).join("")}</div>
     </div>
-    ${view === "board" ? "" : `<div class="ap-filterbar">${ownerPick}<div class="ap-counters" role="group" aria-label="Filtrer">${counters}</div>${scope ? `<button type="button" class="chip active" data-ap-scope-clear aria-label="Retirer le filtre ${esc(scope)}">${esc(scope)} ✕</button>` : ""}</div>${more}`}
+    ${view === "board" || view === "prio" ? "" : `<div class="ap-filterbar">${ownerPick}<div class="ap-counters" role="group" aria-label="Filtrer">${counters}</div>${scope ? `<button type="button" class="chip active" data-ap-scope-clear aria-label="Retirer le filtre ${esc(scope)}">${esc(scope)} ✕</button>` : ""}</div>${more}`}
     ${body}</div>`;
 }
 

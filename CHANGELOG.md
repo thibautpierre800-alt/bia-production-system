@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.69.0
+
+### Prioriser les actions : retour sur investissement et matrice gain/difficulté
+
+- Sur la fiche d'une action, un bloc « Priorisation » : gain annuel estimé (€ par an) et difficulté (facile, moyenne, difficile).
+  Le coût est celui du bloc « Coût » déjà existant (0 si l'action ne coûte rien).
+- Retour en mois = coût ÷ (gain annuel ÷ 12). Pastille avec symbole et texte, pas seulement la couleur :
+  ✓ vert sous 6 mois, ~ orange de 6 à 12 mois, ! rouge au-delà. Elle s'affiche sur la fiche et dans chaque ligne du plan d'actions.
+- Un gain déclaré pour l'action dans Voir › Gains passe avant l'estimation (jamais compté deux fois) ; un gain ponctuel donne un bilan, pas un retour en mois.
+- Nouvelle vue Agir › Plan d'actions › « Priorités » : matrice gain élevé/faible × difficulté (seuil réglable, médiane par défaut),
+  classement par retour, liste « À compléter » pour les actions sans gain ou sans difficulté.
+- La sécurité est mise à part : une action de la famille « Sécurité » se traite quel que soit son retour, elle n'entre pas dans la matrice.
+- Lecture seule respectée : les profils sans droit d'écriture voient le résultat sans pouvoir saisir ni régler le seuil.
+- Nouveaux champs d'action `prio_gain`, `prio_diff` et réglage `prio_gain_seuil`, tous facultatifs. Aucune donnée existante n'est modifiée.
+- Tests : `tests/priorisation.test.cjs` (9 tests).
+
 ## 8.68.2
 
 ### Un vidage n'emporte plus les comptes ni les profils
