@@ -48,7 +48,7 @@ function jnSuite(o) {
 }
 function jnOwners(siteId) {
   const me = apMe(), all = apOwners(scoped(data.actions)), count = new Map();
-  data.actions.filter((a) => a.site_id === siteId && !apOwnerless(a)).forEach((a) => count.set(a.owner, (count.get(a.owner) || 0) + 1));
+  data.actions.filter((a) => a.site_id === siteId && !a.archived_at && !apOwnerless(a)).forEach((a) => count.set(a.owner, (count.get(a.owner) || 0) + 1));
   const ranked = all.slice().sort((x, y) => (count.get(y) || 0) - (count.get(x) || 0) || x.localeCompare(y, "fr"));
   return [...new Set([me, ...ranked].filter(Boolean))].slice(0, 6);
 }

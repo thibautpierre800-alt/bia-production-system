@@ -205,7 +205,7 @@ function renderActions() {
     body = sections.filter((s) => s.list.length).map((s) => `<section class="ap-section" aria-label="${esc(s.title)}"><div class="ap-section-head"><h2 class="${s.tone}">${esc(s.title)} · ${s.list.length}</h2>${s.hint ? `<span class="hint">${esc(s.hint)}</span>` : ""}</div>${s.list.map((a) => apRow(a)).join("")}</section>`).join("")
       || `<div class="empty">Aucune action pour ce filtre. <button type="button" class="chip" data-ap-clear>Tout afficher</button></div>`;
   }
-  const buttons = readonly ? "" : `<div class="ap-head-actions">${queue.length ? '<button type="button" class="btn secondary" data-ap-review>Faire le point</button>' : ""}<button type="button" class="btn secondary" data-ap-import>Importer</button><button type="button" class="btn" data-ap-quick>+ Action</button></div>`;
+  const buttons = readonly ? "" : `<div class="ap-head-actions">${queue.length ? '<button type="button" class="btn secondary" data-ap-review>Faire le point</button>' : ""}<button type="button" class="btn secondary" data-ap-import>Importer</button>${apCancelled().length ? `<button type="button" class="btn ghost" data-ap-cancelled>Annulées (${apCancelled().length})</button>` : ""}<button type="button" class="btn" data-ap-quick>+ Action</button></div>`;
   const me = apMe(), ownerPick = `<label class="ap-owner-pick"><span class="ap-sr">Pilote</span><select data-action-owner-filter aria-label="Pilote"><option value="all">Tous pilotes</option>${me ? `<option value="me" ${state.actionOwner === "me" ? "selected" : ""}>Mes actions</option>` : ""}${owners.map((o) => `<option value="${esc(o)}" ${state.actionOwner === o ? "selected" : ""}>${esc(o)}</option>`).join("")}<option value="none" ${state.actionOwner === "none" ? "selected" : ""}>À désigner</option></select></label>`;
   const more = view === "board" ? "" : `<details class="ap-more"${state.apMoreOpen ? " open" : ""}><summary>Filtres</summary><div class="ap-more-body">
       ${view === "todo" ? `<label class="inline-filter">Regrouper par <select data-action-group>${[["due", "Échéance"], ["owner", "Pilote"], ["family", "Famille"], ["zone", "Machine / zone"], ["site", "Site"]].map(([v, l]) => `<option value="${v}" ${group === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
@@ -279,6 +279,27 @@ function apPatch(id, change, note) {
   if (!apCanEdit(a)) { toast("Modification non autorisée sur cette action."); return false; }
   return commitData(() => { const row = data.actions.find((x) => x.id === id); change(row); row.updated_at = now(); if (note) recordHistory(row, row.status, note); });
 }
+/* Annuler = archiver avec un motif : l'action sort des listes et des compteurs, reste dans la sauvegarde et se rétablit. */
+function apCancel(id, reason) {
+  const why = String(reason || "").trim();
+  if (!why) { toast("Indiquez pourquoi l’action est annulée."); return false; }
+  return apPatch(id, (row) => { row.archived_at = now(); row.cancelled_at = row.archived_at; row.cancel_reason = why; row.cancelled_by = osActor(); }, `Annulée : ${why}`);
+}
+function apRestore(id) {
+  return apPatch(id, (row) => { delete row.archived_at; delete row.cancelled_at; delete row.cancel_reason; delete row.cancelled_by; }, "Rétablie");
+}
+function apCancelled() {
+  return data.actions.filter((a) => a.archived_at && a.cancel_reason && allowedSite(a.site_id) && (state.site === "group" || a.site_id === state.site));
+}
+function apCancelledModal() {
+  const rows = apCancelled().sort((x, y) => String(y.cancelled_at).localeCompare(String(x.cancelled_at))), canEdit = !role().readonly;
+  modal("Actions annulées", rows.length ? `<ul class="ap-cancelled">${rows.map((a) => `<li><div><b>${esc(a.ref ? a.ref + " · " : "")}${esc(a.title)}</b><span class="hint">${esc(getSiteName(a.site_id))} · annulée le ${esc(shortDate(apDay(a.cancelled_at)))}${a.cancelled_by ? " par " + esc(a.cancelled_by) : ""} · ${esc(a.cancel_reason)}</span></div>${canEdit && allowedSite(a.site_id, true) ? `<button type="button" class="btn secondary" data-ap-restore="${esc(a.id)}">Rétablir</button>` : ""}</li>`).join("")}</ul>` : '<p class="hint">Aucune action annulée.</p>');
+  $("modalContent").querySelectorAll("[data-ap-restore]").forEach((b) => (b.onclick = () => { if (apRestore(b.dataset.apRestore)) { render(); apCancelledModal(); toast("Action rétablie."); } }));
+}
+const AP_PLAN_FIELDS = [["ref", "N°"], ["zone", "Machine / zone"], ["figure", "Chiffre"], ["support", "Avec"]];
+function apSetPlan(id, values) {
+  return apPatch(id, (row) => { AP_PLAN_FIELDS.forEach(([k]) => { const v = String(values[k] ?? "").trim(); if (v) row[k] = v; else delete row[k]; }); }, "Plan d’origine modifié");
+}
 function apAddUpdate(id, text) {
   const t = String(text || "").trim();
   if (!t) { toast("Écrivez le point d’avancement."); return false; }
@@ -342,6 +363,9 @@ function apDueChips(attr) {
     .map(([label, d]) => `<button type="button" class="chip" ${attr}="${d}">${label} (${shortDate(d).slice(0, 5)})</button>`).join("");
 }
 
+function apPlanEdit(a) {
+  return `<details class="ap-plan-edit"><summary>Modifier N°, machine / zone, chiffre, avec</summary><div class="form-grid">${AP_PLAN_FIELDS.map(([k, l]) => `<label>${l}<input data-ap-plan="${k}" value="${esc(a[k] || "")}"></label>`).join("")}</div><button type="button" class="btn secondary" data-ap-plan-save>Enregistrer</button></details>`;
+}
 function apPlanBlock(a) {
   const rows = [["N°", a.ref], ["Machine / zone", a.zone], ["Chiffre", a.figure], ["Avec", a.support], ["Pilote d’origine", a.owner_raw && a.owner_raw !== a.owner ? a.owner_raw : ""], ["Échéance d’origine", a.due_text]].filter(([, v]) => v);
   return rows.length ? `<dl class="ap-plan">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
@@ -357,7 +381,9 @@ function apOpen(id, ask = "") {
     ? `<div class="ap-ask hold"><label class="field">Pourquoi en standby ?<input id="apHoldReason" placeholder="Ex. en attente de l’export SEQUOIA"></label><button type="button" class="btn dark" data-ap-hold-confirm>Mettre en standby</button></div>`
     : ask === "close"
       ? `<div class="ap-ask close"><label class="field">Preuve d’efficacité (mesure, photo, relevé)<textarea id="apProof" rows="2" placeholder="Ex. 0 défaut sur trois lots contrôlés"></textarea></label><label class="field">Vérifié par<input id="apVerifier" value="${esc(osActor())}"></label><button type="button" class="btn dark" data-ap-close-confirm>Clôturer avec cette preuve</button></div>`
-      : "";
+      : ask === "cancel"
+        ? `<div class="ap-ask cancel"><label class="field">Pourquoi annuler cette action ?<input id="apCancelReason" placeholder="Ex. doublon, plus d’actualité, décision de la direction"></label><p class="hint">Elle sort des listes et des compteurs, reste dans la sauvegarde et peut être rétablie.</p><button type="button" class="btn dark" data-ap-cancel-confirm>Annuler l’action</button></div>`
+        : "";
   const editor = edit ? `
     <div class="ap-field"><span class="metric-label">Statut</span><div class="filters">${apChips(ACTION_STATES.map((s) => [s, s]), "data-ap-status", a.status)}</div>${askBox}</div>
     <div class="ap-field"><span class="metric-label">Pilote</span><div class="filters">${apChips(owners.map((o) => [o, o]).concat([["À désigner", "À désigner"]]), "data-ap-owner", a.owner || "À désigner")}</div>
@@ -373,11 +399,11 @@ function apOpen(id, ask = "") {
   modal(`${a.id} · Fiche action`, `<div class="ap-fiche">
     <p class="eyebrow">${esc(getSiteName(a.site_id))} · ${esc(actionFamily(a))} · ${esc(a.origin_type || "Manuel")}${a.origin_id ? " " + esc(a.origin_id) : ""}</p>
     <h3 class="ap-fiche-title">${esc(a.title)}</h3>
-    ${apPlanBlock(a)}
+    ${apPlanBlock(a)}${edit ? apPlanEdit(a) : ""}
     ${a.finding && a.finding !== a.title ? `<p class="hint"><b>Constat :</b> ${esc(a.finding)}</p>` : ""}${a.description ? `<p class="hint">${esc(a.description)}</p>` : ""}
     ${editor}
     <div class="ap-field"><span class="metric-label">Journal</span>${journal.length ? `<ol class="ap-journal">${journal.map((j) => `<li><b>${shortDate(j.at)}</b><span>${esc(j.text)}${j.by ? ` · ${esc(j.by)}` : ""}</span></li>`).join("")}</ol>` : '<p class="hint">Aucun point pour l’instant.</p>'}</div>
-    <div class="form-actions"><button type="button" class="btn secondary" data-ap-full>Fiche complète</button>${a.origin_id ? recordLink(a.origin_id, "Origine") : ""}<button type="button" class="btn ghost" data-close-modal>Fermer</button></div>
+    <div class="form-actions"><button type="button" class="btn secondary" data-ap-full>Fiche complète</button>${edit ? '<button type="button" class="btn ghost" data-ap-cancel>Annuler l’action</button>' : ""}${a.origin_id ? recordLink(a.origin_id, "Origine") : ""}<button type="button" class="btn ghost" data-close-modal>Fermer</button></div>
   </div>`);
   const after = (ok) => { if (ok) { render(); apOpen(id); } };
   const q = (sel) => $("modalContent").querySelectorAll(sel);
@@ -402,7 +428,13 @@ function apOpen(id, ask = "") {
   const note = $("apNote");
   if (note) note.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); after(apAddUpdate(id, note.value)); } };
   q("[data-ap-full]").forEach((b) => (b.onclick = () => { closeModal(); actionForm(data.actions.find((x) => x.id === id)); }));
-  if (ask) setTimeout(() => $(ask === "hold" ? "apHoldReason" : "apProof")?.focus(), 0);
+  q("[data-ap-cancel]").forEach((b) => (b.onclick = () => apOpen(id, "cancel")));
+  q("[data-ap-cancel-confirm]").forEach((b) => (b.onclick = () => { if (apCancel(id, $("apCancelReason").value)) { closeModal(); render(); toast("Action annulée. Elle se rétablit depuis « Annulées »."); } }));
+  q("[data-ap-plan-save]").forEach((b) => (b.onclick = () => {
+    const v = {}; q("[data-ap-plan]").forEach((i) => (v[i.dataset.apPlan] = i.value));
+    after(apSetPlan(id, v));
+  }));
+  if (ask) setTimeout(() => $(ask === "hold" ? "apHoldReason" : ask === "cancel" ? "apCancelReason" : "apProof")?.focus(), 0);
 }
 
 /* ---------- Saisie éclair ---------- */
@@ -868,6 +900,7 @@ function apBind() {
   document.querySelectorAll("[data-ap-open]").forEach((b) => (b.onclick = () => apOpen(b.dataset.apOpen)));
   document.querySelectorAll("[data-ap-quick]").forEach((b) => (b.onclick = apQuickForm));
   document.querySelectorAll("[data-ap-import]").forEach((b) => (b.onclick = apImportForm));
+  document.querySelectorAll("[data-ap-cancelled]").forEach((b) => (b.onclick = apCancelledModal));
   document.querySelectorAll("[data-ap-review]").forEach((b) => (b.onclick = apStartReview));
   document.querySelectorAll(".ap-more").forEach((d) => (d.ontoggle = () => { state.apMoreOpen = d.open; }));
   document.querySelectorAll("[data-action-filter]").forEach((b) => (b.onclick = () => { const k = b.dataset.actionFilter; state.actionFilter = state.actionFilter === k && k !== "all" ? "all" : k; render(); }));
